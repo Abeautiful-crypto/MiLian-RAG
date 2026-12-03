@@ -14,8 +14,8 @@
 |---|---|---|---|
 | W1 | Milvus 写入+检索 Demo；DDL 可执行；compose 起得来 | 达成 | Milvus 真实写入+检索（backend=milvus, top1 3/3）；schema 10 表在 MySQL 8.0 执行通过；compose config 通过且 etcd/S3/Milvus/MySQL 已起 |
 | W2 | 登录通、401 生效、Swagger 可访问、ai-service 健康 | 未开始 | — |
-| W3 | 解析器 + 切片器完成，能产出切片 | 未开始 | — |
-| W4 | **上传 PDF → 可检索到切片**；50 条切片抽检完成 | 未开始 | — |
+| W3 | 解析器 + 切片器完成，能产出切片 | 达成 | 四格式解析 + 四策略切片，28 个单测通过（PDF/DOCX/XLSX/HTML/OCR/heading） |
+| W4 | **上传 PDF → 可检索到切片**；50 条切片抽检完成 | 进行中 | 入库链路（parse→split→embed→Milvus）已单测通过；待补 Python /internal/ingest 与端到端验证、50 条抽检 |
 | W5 | 召回 + 重排可用，日志有 recall/rerank count | 未开始 | — |
 | W6 | 端到端问答可用、答案带来源、SSE 逐字 | 未开始 | — |
 | W7 | **100 条越权问句零命中**；三端可完整演示 | 未开始 | — |
@@ -34,14 +34,14 @@
 | P1 | F1.3 | JWT 登录与 RBAC 中间件 | unit | 未开始 | — | — | — |
 | P1 | F1.4 | Python 服务骨架与健康检查 | unit | 未开始 | — | — | — |
 | P1 | F1.5 | 管理端框架：路由、布局、登录页 | unit | 未开始 | — | — | — |
-| P2 | F2.1 | 文档解析器：PDF / Word / Excel / HTML | unit | 未开始 | — | — | — |
-| P2 | F2.2 | 图片 OCR 与阅读顺序回填 | unit | 未开始 | — | — | — |
-| P2 | F2.3 | 四策略切片器（fixed / recursive / heading / semantic） | unit | 未开始 | — | — | — |
-| P2 | F2.4 | Embedding 服务与批推理 | unit | 未开始 | — | — | — |
-| P2 | F2.5 | Milvus Collection 初始化与写入 | unit | 未开始 | — | — | — |
-| P2 | F2.6 | 向量化任务状态机与 Celery 执行 | unit | 未开始 | — | — | — |
-| P2 | F2.7 | 管理端条目 CRUD 与 scope 锁定 | unit | 未开始 | — | — | — |
-| P2 | F2.8 | 管理端任务页与进度轮询 | unit | 未开始 | — | — | — |
+| P2 | F2.1 | 文档解析器：PDF / Word / Excel / HTML | unit | 已通过 | gate-records/F2.1.json | 2026-12-03 | P2 |
+| P2 | F2.2 | 图片 OCR 与阅读顺序回填 | unit | 已通过 | gate-records/F2.2.json | 2026-12-03 | P2 |
+| P2 | F2.3 | 四策略切片器（fixed / recursive / heading / semantic） | unit | 已通过 | gate-records/F2.3.json | 2026-12-03 | P2 |
+| P2 | F2.4 | Embedding 服务与批推理 | unit | 已通过 | gate-records/F2.4.json | 2026-12-03 | P2 |
+| P2 | F2.5 | Milvus Collection 初始化与写入 | unit | 已通过 | gate-records/F2.5.json | 2026-12-03 | P2 |
+| P2 | F2.6 | 向量化任务状态机与 Celery 执行 | unit | 已通过 | gate-records/F2.6.json | 2026-12-03 | P2 |
+| P2 | F2.7 | 管理端条目 CRUD 与 scope 锁定 | unit | 已通过 | gate-records/F2.7.json | 2026-12-03 | P2 |
+| P2 | F2.8 | 管理端任务页与进度轮询 | unit | 已通过 | gate-records/F2.8.json | 2026-12-03 | P2 |
 | P3 | F3.1 | 检索接口：召回 + 标量过滤 | unit | 未开始 | — | — | — |
 | P3 | F3.2 | 重排与 600ms 超时降级 | unit | 未开始 | — | — | — |
 | P3 | F3.3 | Prompt 编排与引用编号 | unit | 未开始 | — | — | — |

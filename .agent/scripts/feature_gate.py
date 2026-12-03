@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone, timedelta
@@ -100,7 +101,12 @@ def run_command(spec):
     cwd = os.path.join(ROOT, spec["cwd"]) if spec.get("cwd") else ROOT
     if not os.path.isdir(cwd):
         return False, "目录不存在: {0}".format(spec.get("cwd")), -1, ""
-    cmd = spec["cmd"]
+    cmd = list(spec["cmd"])
+    # Windows 上 npm / k6 等是 .cmd / .exe 包装器，CreateProcess 不会自动补扩展名；
+    # 先用 shutil.which 解析成绝对路径（不改变任何判定标准）。
+    resolved = shutil.which(cmd[0])
+    if resolved:
+        cmd[0] = resolved
     try:
         p = subprocess.run(
             cmd,

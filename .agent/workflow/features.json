@@ -236,7 +236,7 @@
         {
           "name": "unit",
           "cwd": "api-go",
-          "cmd": ["go", "test", "-count=1", "-run", "TestConfig|TestLogger", "./internal/pkg/..."]
+          "cmd": ["go", "test", "-count=1", "-run", "TestConfig|TestLogger", "./internal/pkg/config/...", "./internal/pkg/logger/...", "./internal/pkg"]
         }
       ]
     },

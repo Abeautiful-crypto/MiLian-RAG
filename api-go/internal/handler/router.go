@@ -1,0 +1,64 @@
+// Package handler 负责路由、参数绑定与响应输出；业务逻辑在 service。
+package handler
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
+	"gorm.io/gorm"
+
+	"github.com/milian/rag/api-go/internal/client"
+	"github.com/milian/rag/api-go/internal/middleware"
+	"github.com/milian/rag/api-go/internal/pkg/auth"
+	"github.com/milian/rag/api-go/internal/pkg/config"
+	"github.com/milian/rag/api-go/internal/service"
+)
+
+// Deps 是 handler 依赖集合（显式注入，便于测试替换）。
+type Deps struct {
+	Config *config.Config
+	Log    *zap.Logger
+	DB     *gorm.DB
+	Redis  *redis.Client
+	Auth   *service.AuthService
+	KB     KBService
+	Tasks  *service.TaskService
+	Audit  *service.AuditService
+	AI     *client.AIClient
+}
+
+// NewRouter 组装中间件与路由。
+func NewRouter(d *Deps) *gin.Engine {
+	gin.SetMode(d.Config.Server.Mode)
+	r := gin.New()
+	r.Use(middleware.RequestID(), middleware.Recovery(d.Log), middleware.AccessLog(d.Log))
+	r.NoRoute(middleware.NoRoute())
+
+	api := r.Group("/api/v1")
+	api.GET("/healthz", Health(d))
+
+	authGroup := api.Group("/auth")
+	authGroup.POST("/login", Login(d))
+	authGroup.GET("/me", middleware.Auth(d.Config.JWT.Secret), Me(d))
+
+	// 管理端写作能力：admin / editor（staff 无权）
+	adminWrite := []gin.HandlerFunc{
+		middleware.Auth(d.Config.JWT.Secret),
+		middleware.RequireRole(auth.RoleAdmin, auth.RoleEditor),
+	}
+	kb := api.Group("/kb", adminWrite...)
+	kb.GET("/documents", ListDocuments(d))
+	kb.POST("/documents", CreateDocument(d))
+	kb.GET("/documents/:id", GetDocument(d))
+	kb.PUT("/documents/:id", UpdateDocument(d))
+	kb.DELETE("/documents/:id", DeleteDocument(d))
+	kb.GET("/documents/:id/chunks", ListChunks(d))
+	kb.GET("/categories", ListCategories(d))
+	kb.POST("/documents/:id/ingest", SubmitIngest(d))
+
+	taskGroup := api.Group("/tasks", adminWrite...)
+	taskGroup.GET("", ListTasks(d))
+	taskGroup.GET("/:id", GetTask(d))
+
+	return r
+}

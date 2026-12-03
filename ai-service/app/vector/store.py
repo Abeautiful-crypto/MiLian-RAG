@@ -121,7 +121,8 @@ class LocalVectorStore:
         targets = [
             cid
             for cid, item in data.items()
-            if item.get("doc_id") == doc_id and (doc_version is None or item.get("doc_version") == doc_version)
+            if item.get("doc_id") == doc_id
+            and (doc_version is None or item.get("doc_version") == doc_version)
         ]
         for cid in targets:
             data.pop(cid, None)

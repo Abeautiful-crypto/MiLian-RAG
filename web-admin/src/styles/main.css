@@ -1,0 +1,45 @@
+:root {
+  --milian-blue: #3b6cf5;
+  --milian-blue-light: #eef3ff;
+  --text-strong: #263041;
+  --text-body: #3c4257;
+  --text-muted: #8a95a5;
+  --page-bg: #f6f8fc;
+  --border: #eef2f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  background: var(--page-bg);
+  color: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--text-strong);
+}
+
+a {
+  color: var(--milian-blue);
+  text-decoration: none;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--milian-blue);
+  --el-button-border-color: var(--milian-blue);
+  --el-button-hover-bg-color: #5a83f7;
+  --el-button-hover-border-color: #5a83f7;
+}

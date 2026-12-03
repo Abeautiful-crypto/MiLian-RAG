@@ -39,6 +39,15 @@
 
 ## —— 以下为实际开发中追加的问题（按时间倒序）——
 
+### [2026-12-03] 闸门在 Windows 上找不到 npm（CreateProcess 不解析 .cmd）
+- 分类标签：#工具链 #闸门 #Windows
+- 现象：`feature_gate.py --feature F1.5` 报"命令未找到: npm（未安装或不在 PATH）"，但终端里 `npm` 正常。
+- 复现步骤：在 Windows 执行 `python .agent/scripts/feature_gate.py --feature F1.5`。
+- 根因：`subprocess.run(["npm", ...])` 在 Windows 走 CreateProcess，只在无扩展名时补 `.exe`，不会补 `.cmd`；npm 实际是 `npm.cmd`。
+- 解决：`run_command` 中先用 `shutil.which(cmd[0])` 解析绝对路径再执行；**不改变任何判定标准**，只修复可执行文件解析。
+- 是否上升为约束：否（属于闸门执行器的平台兼容修复）。
+- 关联需求：FR-11；阶段 P1。
+
 ### [2026-12-03] F0.2 闸门 S2 必然失败：模块有声明但没有测试文件
 - 分类标签：#闸门 #清单定义 #测试
 - 现象：`feature_gate.py --feature F0.2` 在 S2 直接 FAIL："1 个模块但未声明测试文件"。

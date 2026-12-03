@@ -1,0 +1,41 @@
+# api-go 默认配置。环境变量同名（点换下划线、大写）优先级更高。
+server:
+  port: 8080
+  mode: debug
+  read_timeout: 15s
+  write_timeout: 120s
+  shutdown_timeout: 30s
+
+mysql:
+  dsn: "root:milian_root@tcp(127.0.0.1:3307)/milian_rag?charset=utf8mb4&parseTime=true&loc=Local"
+  max_open: 50
+  max_idle: 10
+  conn_max_lifetime: 1h
+
+redis:
+  addr: "127.0.0.1:6380"
+  password: ""
+  db: 0
+
+jwt:
+  secret: "dev-jwt-secret-change-me"
+  expire: 2h
+
+ai:
+  base_url: "http://127.0.0.1:8000"
+  token: "dev-internal-token"
+  timeout: 60s
+
+log:
+  level: info
+
+upload:
+  dir: "data/uploads"
+  max_size: 52428800
+
+retrieval:
+  recall_top_k: 20
+  rerank_top_n: 3
+  rerank_timeout_ms: 600
+  score_threshold: 0.0
+  history_rounds: 6
