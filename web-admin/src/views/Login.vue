@@ -30,7 +30,6 @@
       </el-form>
 
       <p v-if="error" class="error">{{ error }}</p>
-      <p class="hint">系统仅保留管理员角色，账号存于数据库（首次部署用 admin / admin123 登录后可改密码）</p>
     </div>
   </div>
 </template>

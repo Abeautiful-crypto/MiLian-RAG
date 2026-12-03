@@ -105,3 +105,12 @@
 - 解决：`deploy/docker-compose.yml` 的 `minio` 服务改用 **SeaweedFS S3 网关**（`chrislusf/seaweedfs`，只依赖 S3 协议），Milvus 实测 `healthy`，F0.2 在真实 Milvus 上跑通（backend=milvus、count=3、top1 3/3、embedding_model/dim 从 collection 读回）；同时 ai-service 保留 `VECTOR_BACKEND=auto|milvus|local`，Milvus 不可达时退本地索引并在 `healthz` 与检索响应中显式标 `degraded=true`。
 - 是否上升为约束：是 —— 已在 `backend/python-service.md` §12 补充"向量后端可降级但必须显式标记，禁止静默回退"。
 - 关联需求：FR-04、FR-06；AC-03/04；阶段 P0/P2。
+
+### [2026-12-03] 管理端三个知识库列表串库：客服库显示 23 条 handbook + work 分类
+
+- 分类标签：#前端 #路由 #验收
+- 现象：从「员工手册/工作资料」切到「客服知识库」，列表仍是上一个库的数据，左侧分类变成 work 的（报告/项目文档/会议纪要），条目数每次切换都在变（2 / 23 交替）。
+- 根因：`/kb/:kbType` 复用同一个 `KbList` 组件实例，`onMounted` 不再触发；`router-view` 也未按路径重建。
+- 定位证据：后端 `GET /kb/documents?kb_type=service` 恒为 2 条、`GET /kb/categories?kb_type=service` 恒为 4 个，过滤本身正确。
+- 修复：`Layout.vue` 的 `router-view` 加 `:key="$route.fullPath"`；`KbList` 增加 `watch(() => props.kbType)` 重置筛选并重拉分类与列表。
+- 是否上升为约束：是——**列表页必须对路由参数变化重新取数**（已并入 constraints.md §UI 第 6 条）。

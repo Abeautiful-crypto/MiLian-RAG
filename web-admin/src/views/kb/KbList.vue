@@ -135,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import {
@@ -379,6 +379,20 @@ async function remove(row: KbDocument) {
     ElMessage.error(result.message)
   }
 }
+
+// 切换知识库（/kb/service → /kb/handbook）时重置筛选并重新拉数据，避免显示上一个库的内容
+watch(
+  () => props.kbType,
+  async () => {
+    selectedCategory.value = 0
+    statusFilter.value = ''
+    keyword.value = ''
+    documents.value = []
+    categories.value = []
+    await loadCategories()
+    await load()
+  },
+)
 
 onMounted(async () => {
   await loadCategories()

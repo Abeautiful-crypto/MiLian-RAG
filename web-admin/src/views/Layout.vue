@@ -23,7 +23,8 @@
         </div>
       </header>
       <main class="content">
-        <router-view />
+        <!-- 按路径重建：避免 /kb/service → /kb/handbook 复用同一实例导致数据串库 -->
+        <router-view :key="$route.fullPath" />
       </main>
     </section>
   </div>

@@ -21,7 +21,7 @@
       </button>
     </form>
 
-    <p class="login__hint">使用管理员账号登录（admin / admin123），可查阅全部制度与工作资料</p>
+
   </div>
 </template>
 
