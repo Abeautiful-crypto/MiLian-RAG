@@ -51,12 +51,11 @@
               <el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="chunk_count" label="切片" width="70" />
-          <el-table-column prop="current_version" label="版本" width="70" />
-          <el-table-column prop="updated_at" label="更新时间" width="170">
+          <el-table-column prop="chunk_count" label="切片" width="60" />
+          <el-table-column label="更新时间" width="165">
             <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
+          <el-table-column label="操作" width="170">
             <template #default="{ row }">
               <el-button link type="primary" @click="submit(row)">向量化</el-button>
               <el-button link type="primary" @click="viewChunks(row)">切片</el-button>

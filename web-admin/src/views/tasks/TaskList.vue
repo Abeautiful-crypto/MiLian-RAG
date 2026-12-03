@@ -10,30 +10,30 @@
 
     <el-card shadow="never">
       <el-table :data="tasks" v-loading="loading" empty-text="暂无向量化任务">
-        <el-table-column prop="id" label="任务" width="80" />
-        <el-table-column prop="doc_id" label="条目" width="80" />
-        <el-table-column prop="strategy" label="策略" width="110" />
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="id" label="任务" width="70" />
+        <el-table-column prop="doc_id" label="条目" width="70" />
+        <el-table-column prop="strategy" label="策略" width="100" />
+        <el-table-column label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="进度" min-width="180">
+        <el-table-column label="进度" width="140">
           <template #default="{ row }">
-            <el-progress :percentage="row.progress" :status="progressStatus(row.status)" />
+            <el-progress :percentage="row.progress" :status="progressStatus(row.status)" :stroke-width="10" />
           </template>
         </el-table-column>
-        <el-table-column prop="retry_count" label="重试" width="80" />
-        <el-table-column label="失败原因" min-width="260">
+        <el-table-column prop="retry_count" label="重试" width="70" />
+        <el-table-column label="更新时间" width="165">
+          <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
+        </el-table-column>
+        <el-table-column label="失败原因" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="row.error_msg" class="error-text">{{ friendlyError(row.error_msg) }}</span>
             <span v-else class="muted">-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="updated_at" label="更新时间" width="170">
-          <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column label="操作" width="80">
           <template #default="{ row }">
             <el-button
               v-if="row.status === '失败'"
