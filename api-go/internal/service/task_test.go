@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 )
 
 type fakeTaskRepo struct {
+	mu    sync.Mutex
 	tasks map[uint64]*model.Task
 	seq   uint64
 }
@@ -20,6 +22,8 @@ func newFakeTaskRepo() *fakeTaskRepo {
 }
 
 func (f *fakeTaskRepo) FindActiveByDoc(_ context.Context, docID uint64, version string) (*model.Task, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, task := range f.tasks {
 		if task.DocID == docID && task.DocVersion == version && task.IsActive() {
 			copyTask := *task
@@ -30,6 +34,8 @@ func (f *fakeTaskRepo) FindActiveByDoc(_ context.Context, docID uint64, version 
 }
 
 func (f *fakeTaskRepo) Create(_ context.Context, task *model.Task) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.seq++
 	task.ID = f.seq
 	copyTask := *task
@@ -38,6 +44,8 @@ func (f *fakeTaskRepo) Create(_ context.Context, task *model.Task) error {
 }
 
 func (f *fakeTaskRepo) Get(_ context.Context, id uint64) (*model.Task, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	task, ok := f.tasks[id]
 	if !ok {
 		return nil, nil
@@ -47,6 +55,8 @@ func (f *fakeTaskRepo) Get(_ context.Context, id uint64) (*model.Task, error) {
 }
 
 func (f *fakeTaskRepo) List(_ context.Context, status string, docID uint64, _, _ int) ([]model.Task, int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	items := make([]model.Task, 0, len(f.tasks))
 	for _, task := range f.tasks {
 		if status != "" && string(task.Status) != status {
@@ -61,6 +71,8 @@ func (f *fakeTaskRepo) List(_ context.Context, status string, docID uint64, _, _
 }
 
 func (f *fakeTaskRepo) Update(_ context.Context, id uint64, fields map[string]any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	task, ok := f.tasks[id]
 	if !ok {
 		return errors.New("task not found")
@@ -89,6 +101,7 @@ func (f *fakeTaskRepo) Update(_ context.Context, id uint64, fields map[string]an
 }
 
 type fakeDocRepo struct {
+	mu         sync.Mutex
 	docs       map[uint64]*model.Document
 	chunks     map[uint64][]service.ChunkPayload
 	statusLog  []model.Status
@@ -108,6 +121,8 @@ func newFakeDocRepo() *fakeDocRepo {
 }
 
 func (f *fakeDocRepo) Get(_ context.Context, id uint64) (*model.Document, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	doc, ok := f.docs[id]
 	if !ok {
 		return nil, nil
@@ -117,6 +132,8 @@ func (f *fakeDocRepo) Get(_ context.Context, id uint64) (*model.Document, error)
 }
 
 func (f *fakeDocRepo) UpdateStatus(_ context.Context, id uint64, status model.Status, chunkCount int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if doc, ok := f.docs[id]; ok {
 		doc.Status = status
 		if chunkCount > 0 {
@@ -129,6 +146,8 @@ func (f *fakeDocRepo) UpdateStatus(_ context.Context, id uint64, status model.St
 }
 
 func (f *fakeDocRepo) SaveChunks(_ context.Context, docID uint64, _ string, chunks []service.ChunkPayload) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.chunks[docID] = chunks
 	return nil
 }

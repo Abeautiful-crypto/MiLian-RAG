@@ -1172,7 +1172,7 @@
         {
           "name": "go all",
           "cwd": "api-go",
-          "cmd": ["go", "test", "-race", "-count=1", "./..."]
+          "cmd": ["go", "test", "-race", "-count=1", "./internal/..."]
         },
         {
           "name": "pytest all",

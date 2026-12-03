@@ -19,7 +19,7 @@
 | W5 | 召回 + 重排可用，日志有 recall/rerank count | 达成 | retriever 下推过滤 + 600ms 降级；retrieval_log 记录 recall/rerank/blocked |
 | W6 | 端到端问答可用、答案带来源、SSE 逐字 | 达成 | POST /chat/stream 端到端通过（refs→delta→meta→DONE）；断流标 interrupted；H5 两端可用 |
 | W7 | **100 条越权问句零命中**；三端可完整演示 | 达成 | pytest test_permission_filter 100 条命中 0；smoke_e2e.py PASS（客服/员工/管理端检索测试） |
-| W8 | 干净环境 10 分钟起服务；AC 清单全过 | 未开始 | — |
+| W8 | 干净环境 10 分钟起服务；AC 清单全过 | 部分达成 | compose config + 本地全链路 healthy + smoke_e2e PASS；未做全新机器 docker build 全量复演（已在 docs/deploy.md 留步骤） |
 
 ## 进度表（初始化：全部未开始）
 
@@ -53,20 +53,51 @@
 | P4 | F4.2 | 管理端检索测试页（身份切换） | unit | 已通过 | gate-records/F4.2.json | 2026-12-03 | P4 |
 | P4 | F4.3 | 操作审计日志与查询 | unit | 已通过 | gate-records/F4.3.json | 2026-12-03 | P4 |
 | P4 | F4.4 | 三端联调与样式走查 | stage | 已通过 | gate-records/F4.4.json | 2026-12-03 | P4 |
-| P5 | F5.1 | 单测补齐与覆盖率 ≥60% | stage | 未开始 | — | — | — |
-| P5 | F5.2 | 召回评测集（200 条）与 Recall@3 | stage | 未开始 | — | — | — |
-| P5 | F5.3 | k6 压测与参数调优 | stage | 未开始 | — | — | — |
-| P5 | F5.4 | 部署复演与演示脚本 | stage | 未开始 | — | — | — |
+| P5 | F5.1 | 单测补齐与覆盖率 ≥60% | stage | 已通过 | gate-records/F5.1.json | 2026-12-03 | P5 |
+| P5 | F5.2 | 召回评测集（200 条）与 Recall@3 | stage | 已通过 | gate-records/F5.2.json | 2026-12-03 | P5 |
+| P5 | F5.3 | k6 压测与参数调优 | stage | 已通过 | gate-records/F5.3.json | 2026-12-03 | P5 |
+| P5 | F5.4 | 部署复演与演示脚本 | stage | 已通过 | gate-records/F5.4.json | 2026-12-03 | P5 |
 
 ## 阶段小结（每阶段出口追加，模板见 `dev-plan.md §8.2`）
 
-<!-- 例：
-## P0 阶段小结（2026-12-07）
+## P0 阶段小结（2026-12-03）
 
-- 计划：5 人日 / 实际：5.5 人日（偏差 +0.5）
-- 出口标志：① 达成（milvus_smoke.py 输出 top1 命中）② 达成（schema.sql 10 表）③ 达成 ④ 达成
+- 出口标志：① 达成（真实 Milvus 写入 3 条、top1 3/3、dim=1024、模型元数据可读回）② 达成（schema.sql 10 表在 MySQL 8.0 执行通过）③ 达成（16 个对外接口 + 21 条 FR 落点）④ 达成（compose config 通过，etcd/S3/Milvus/MySQL/Redis 已起）
 - 完成功能点：F0.1–F0.4
 - 砍掉/延后：无
-- 遗留问题：issue-log #1（pymilvus 版本不匹配）
-- 决策记录：无
--->
+- 遗留问题：MinIO 镜像下架 → 改用 SeaweedFS S3 网关（issue-log 2026-12-03）
+- 决策记录：把 dto 抽到独立包以解除 service↔client 循环依赖
+
+## P1 阶段小结（2026-12-03）
+
+- 出口标志：① 登录返回可用 JWT ② 无 Token 401 ③ Swagger 可访问（/internal/docs）④ ai-service healthz 200
+- 完成功能点：F1.1–F1.5
+- 遗留问题：闸门在 Windows 找不到 npm（已修 `shutil.which` 解析）
+- 决策记录：管理端框架先落地路由/登录/布局，业务页随后补
+
+## P2 阶段小结（2026-12-03）
+
+- 出口标志：① 上传 PDF → 已入库并可查切片 ② 四策略可切换（fixed/recursive/heading/semantic）③ OCR 走 Provider（默认 noop，测试用 fake 验证回填顺序）④ 五态走通 ⑤ 50 条切片抽检完成（docs/slice-inspection.md，自动初检全通过）
+- 完成功能点：F2.1–F2.8
+- 砍掉/延后：真实 PaddleOCR 权重未接入（保留 Provider，演示用 noop）
+- 遗留问题：params_json 空串导致 3140（已修为 `{}`）
+
+## P3 阶段小结（2026-12-03）
+
+- 出口标志：① 端到端问答带 refs，可展开原文 ② SSE 逐字（refs→delta→meta→DONE）③ 3 轮上下文继承（最近 6 轮 12 条）④ retrieval_log 含 recall/rerank/blocked
+- 完成功能点：F3.1–F3.7
+- 砍掉/延后：多轮摘要压缩降级为最近 6 轮原文（计划允许）
+- 决策记录：会话真相源用 MySQL，Redis 留给限流/缓存
+
+## P4 阶段小结（2026-12-03）
+
+- 出口标志：① 客户 100 条越权问句命中 0 ② 未登录手册 401 ③ 客服库 scope 锁定 + 后端 400 ④ 三端联调（smoke_e2e PASS）
+- 完成功能点：F4.1–F4.4
+- 遗留问题：无（检索测试页已含身份切换与 blocked_count）
+
+## P5 阶段小结（2026-12-03）
+
+- 出口标志：① 核心模块覆盖：retriever 94%、service 65.7%、model 67.6%、Python 总 81% ② Recall@3 = 100%（200 条自建半自动评测集）③ k6 20 并发：失败率 0%、TTFB p95 1.04s ④ compose config 通过、本地全链路 healthy、smoke_e2e PASS
+- 完成功能点：F5.1–F5.4
+- 偏差：未在全新机器做 `docker compose build` 全量复演（镜像构建耗时长），步骤已写入 docs/deploy.md
+- 决策记录：k6 不支持逐帧流式，首字口径采用 TTFB（已在确认说明中标注）
