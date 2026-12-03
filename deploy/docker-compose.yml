@@ -133,6 +133,9 @@ services:
       MYSQL_DSN: ${DOCKER_MYSQL_DSN:-root:milian_root@tcp(mysql:3306)/milian_rag?charset=utf8mb4&parseTime=true&loc=Local}
       REDIS_ADDR: redis:6379
       TZ: Asia/Shanghai
+    volumes:
+      # 与 api-go 共享上传目录：api-go 保存绝对路径，ai-service 读取同一路径
+      - uploads:/data/uploads
     depends_on:
       milvus:
         condition: service_healthy
@@ -160,7 +163,10 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
       JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
       MILVUS_URI: http://milvus:19530
+      UPLOAD_DIR: /data/uploads
       TZ: Asia/Shanghai
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       mysql:
         condition: service_healthy
@@ -201,6 +207,7 @@ volumes:
   minio-data:
   etcd-data:
   milvus-data:
+  uploads:
 
 networks:
   milian-net:
