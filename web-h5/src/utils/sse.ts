@@ -84,15 +84,11 @@ export function ensureAnonId(): string {
 export async function streamChat(options: StreamOptions): Promise<void> {
   const base = options.baseURL || '/api/v1'
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (options.appType === 'staff' && options.token) {
+  // 两端都要求登录（AC-12 / AC-14），统一携带 Bearer
+  if (options.token) {
     headers.Authorization = `Bearer ${options.token}`
   }
-  if (options.appType === 'customer') {
-    headers['X-Anon-Id'] = options.anonId || ensureAnonId()
-    headers['X-App-Type'] = 'customer'
-  } else {
-    headers['X-App-Type'] = 'staff'
-  }
+  headers['X-App-Type'] = options.appType
 
   const response = await fetch(`${base}/chat/stream`, {
     method: 'POST',

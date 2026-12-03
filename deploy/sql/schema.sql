@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `username`      VARCHAR(64)  NOT NULL COMMENT '登录名/工号',
   `password_hash` VARCHAR(100) NOT NULL COMMENT 'bcrypt',
   `display_name`  VARCHAR(64)  NOT NULL DEFAULT '',
-  `role`          ENUM('admin','editor','staff') NOT NULL DEFAULT 'staff',
+  `role`          ENUM('admin','editor','staff','customer') NOT NULL DEFAULT 'staff',
   `dept_id`       BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `status`        TINYINT NOT NULL DEFAULT 1 COMMENT '1 启用 0 停用',
   `last_login_at` DATETIME NULL,
@@ -38,8 +38,8 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_username` (`username`),
   KEY `idx_user_dept` (`dept_id`),
-  CONSTRAINT `ck_user_role` CHECK (`role` IN ('admin','editor','staff'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户（管理员/员工）';
+  CONSTRAINT `ck_user_role` CHECK (`role` IN ('admin','editor','staff','customer'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户（管理员/员工/客户）';
 
 -- 3. 知识分类 -------------------------------------------------
 CREATE TABLE IF NOT EXISTS `kb_category` (
@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS `chat_message` (
   `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `session_id`   BIGINT UNSIGNED NOT NULL,
   `seq`          INT NOT NULL,
-  `role`         ENUM('user','assistant') NOT NULL,
+  `role`         ENUM('user','assistant','agent') NOT NULL,
   `content`      MEDIUMTEXT NOT NULL,
   `refs_json`    JSON NULL,
   `status`       ENUM('ok','interrupted','failed') NOT NULL DEFAULT 'ok',
@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS `chat_message` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_msg_session_seq` (`session_id`,`seq`),
   KEY `idx_msg_session` (`session_id`),
-  CONSTRAINT `ck_msg_role` CHECK (`role` IN ('user','assistant')),
+  CONSTRAINT `ck_msg_role` CHECK (`role` IN ('user','assistant','agent')),
   CONSTRAINT `ck_msg_seq` CHECK (`seq` >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='消息（session_id+seq 幂等）';
 

@@ -1569,8 +1569,9 @@
             "test",
             "-count=1",
             "-run",
-            "TestRegister|TestLogin|TestCustomerSession",
-            "./internal/handler/..."
+            "TestRegister|TestLogin|TestCustomerSession|TestCustomerChat_RequiresLogin",
+            "./internal/handler/...",
+            "./internal/service/..."
           ]
         }
       ]

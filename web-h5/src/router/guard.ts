@@ -7,15 +7,25 @@ export interface StaffGuardInput {
   fullPath: string
 }
 
-/** 员工端守卫：未登录一律去登录页，携带 redirect（不预加载任何内容）。 */
-export function resolveStaffGuard(input: StaffGuardInput): true | RouteLocationRaw {
+export interface AuthGuardInput extends StaffGuardInput {
+  /** 未登录时跳转的登录页路由名（客服与员工各自不同） */
+  loginRoute: string
+}
+
+/** 通用守卫：需要登录但无 token 时跳对应登录页并带 redirect。 */
+export function resolveAuthGuard(input: AuthGuardInput): true | RouteLocationRaw {
   if (input.isPublic || !input.requiresAuth) {
     return true
   }
   if (!input.token) {
-    return { name: 'staff-login', query: { redirect: input.fullPath } }
+    return { name: input.loginRoute, query: { redirect: input.fullPath } }
   }
   return true
+}
+
+/** 员工端守卫（兼容旧调用）。 */
+export function resolveStaffGuard(input: StaffGuardInput): true | RouteLocationRaw {
+  return resolveAuthGuard({ ...input, loginRoute: 'staff-login' })
 }
 
 /** 8 个制度分类 + 工作资料类型（FR-19）。 */

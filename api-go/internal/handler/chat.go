@@ -64,9 +64,13 @@ func ChatStream(d *Deps) gin.HandlerFunc {
 			req.AppType = model.AppTypeCustomer
 		}
 		identity := auth.FromContext(c.Request.Context())
-		// 员工手册端必须登录（AC-12）；客服端匿名可问
+		// 两端都要求登录：员工端 AC-12；客服端 AC-14（账号用于会话归属与转人工识别）
 		if req.AppType == model.AppTypeStaff && (identity == nil || !identity.LoggedIn) {
 			response.Fail(c, errcode.CodeUnauthorized, "")
+			return
+		}
+		if req.AppType == model.AppTypeCustomer && (identity == nil || !identity.LoggedIn) {
+			response.Fail(c, errcode.CodeUnauthorized, "请先登录后提问")
 			return
 		}
 		if identity != nil {

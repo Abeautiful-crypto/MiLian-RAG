@@ -41,6 +41,7 @@ func NewRouter(d *Deps) *gin.Engine {
 
 	authGroup := api.Group("/auth")
 	authGroup.POST("/login", Login(d))
+	authGroup.POST("/register", Register(d))
 	authGroup.GET("/me", middleware.Auth(d.Config.JWT.Secret), Me(d))
 
 	// 管理端写作能力：admin / editor（staff 无权）

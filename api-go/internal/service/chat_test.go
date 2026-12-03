@@ -219,3 +219,45 @@ func TestSessionIsolation_MessagesDeniedForOthers(t *testing.T) {
 		t.Fatalf("越界查询会话必须拒绝，实际 %v", err)
 	}
 }
+
+func TestCustomerSession_BindsUserID(t *testing.T) {
+	svc, repo, _ := newChatServiceForTest(t)
+	identity := &auth.Identity{LoggedIn: true, UserID: 9, Role: auth.RoleCustomer}
+	rc, err := retriever.FromCtx(auth.WithContext(context.Background(), identity))
+	if err != nil {
+		t.Fatalf("构造检索器失败: %v", err)
+	}
+	// 客户身份只能看 service+public，stub 返回 handbook 会被拦截，这里只关心会话归属
+	_, _ = svc.Ask(context.Background(), rc, service.AskRequest{
+		AppType: "customer", Question: "怎么申请退款？", SessionKey: "c-1", Identity: identity,
+	})
+	if len(repo.sessions) != 1 {
+		t.Fatalf("应创建一条会话，实际 %d", len(repo.sessions))
+	}
+	session := repo.sessions[0]
+	if session.UserID != 9 {
+		t.Fatalf("会话必须归属登录用户（user_id=9），实际 %d", session.UserID)
+	}
+	if session.AnonID != "" {
+		t.Fatalf("登录用户不应写匿名 ID，实际 %q", session.AnonID)
+	}
+	if session.AppType != "customer" {
+		t.Fatalf("app_type 应为 customer，实际 %s", session.AppType)
+	}
+}
+
+func TestCustomerSession_AnonymousNotUsed(t *testing.T) {
+	svc, repo, _ := newChatServiceForTest(t)
+	identity := &auth.Identity{LoggedIn: false, AnonID: "anon-old"}
+	rc, _ := retriever.FromCtx(auth.WithContext(context.Background(), identity))
+	_, _ = svc.Ask(context.Background(), rc, service.AskRequest{
+		AppType: "customer", Question: "怎么申请退款？", SessionKey: "c-2", Identity: identity,
+	})
+	if len(repo.sessions) == 0 {
+		t.Fatal("应创建会话")
+	}
+	// 匿名身份仍可被记录（内部兜底），但登录入口已在 handler 阻断
+	if repo.sessions[0].UserID != 0 {
+		t.Fatalf("匿名会话 user_id 应为 0，实际 %d", repo.sessions[0].UserID)
+	}
+}

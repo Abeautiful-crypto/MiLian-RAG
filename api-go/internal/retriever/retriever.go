@@ -74,6 +74,14 @@ func FromCtx(ctx context.Context) (*Retriever, error) {
 			Scopes:  []string{model.ScopePublic},
 		}), nil
 	}
+	// 登录的 C 端客户（客服 H5 账号）与匿名客服同样只能看 service+public，
+	// 绝不能因为"登录了"就升级成员工权限（AC-11 / AC-14）。
+	if id.Role == auth.RoleCustomer {
+		return newRetriever(defaultSearcher, Filter{
+			KbTypes: []string{model.KbService},
+			Scopes:  []string{model.ScopePublic},
+		}), nil
+	}
 	if id.IsAdmin() {
 		// 管理端可跨库；仍然只允许显式构造（不暴露无过滤能力）
 		return newRetriever(defaultSearcher, Filter{

@@ -189,9 +189,18 @@ async function send(text?: string) {
       notice.value = '已停止生成，以上为已输出内容'
       noticeType.value = 'info'
     } else {
+      const message = error instanceof Error ? error.message : ''
       assistant.status = 'failed'
-      notice.value = '服务暂时不可用，请稍后重试'
-      noticeType.value = 'error'
+      if (message.includes('401') || message.includes('登录')) {
+        notice.value = '登录已过期，请重新登录'
+        noticeType.value = 'warn'
+        window.setTimeout(() => {
+          window.location.href = `${import.meta.env.BASE_URL}login`
+        }, 1200)
+      } else {
+        notice.value = '服务暂时不可用，请稍后重试'
+        noticeType.value = 'error'
+      }
     }
   } finally {
     window.clearTimeout(slowTimer)

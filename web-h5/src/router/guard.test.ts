@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { HANDBOOK_CATEGORIES, resolveStaffGuard, WORK_CATEGORIES } from './guard'
+import { HANDBOOK_CATEGORIES, resolveAuthGuard, resolveStaffGuard, WORK_CATEGORIES } from './guard'
+
+describe('resolveAuthGuard', () => {
+  it('客服端未登录跳客服登录页并带 redirect', () => {
+    expect(
+      resolveAuthGuard({ requiresAuth: true, token: null, fullPath: '/', loginRoute: 'customer-login' }),
+    ).toEqual({ name: 'customer-login', query: { redirect: '/' } })
+  })
+
+  it('客服端已登录放行', () => {
+    expect(resolveAuthGuard({ requiresAuth: true, token: 'jwt', fullPath: '/', loginRoute: 'customer-login' })).toBe(true)
+  })
+
+  it('登录页本身公开', () => {
+    expect(
+      resolveAuthGuard({ requiresAuth: false, isPublic: true, token: null, fullPath: '/login', loginRoute: 'customer-login' }),
+    ).toBe(true)
+  })
+})
 
 describe('resolveStaffGuard', () => {
   it('未登录访问手册跳登录并带 redirect', () => {

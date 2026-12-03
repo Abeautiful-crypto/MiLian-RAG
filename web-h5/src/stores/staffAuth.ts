@@ -56,6 +56,23 @@ export const useStaffAuthStore = defineStore('staffAuth', {
         this.loading = false
       }
     },
+    async register(username: string, password: string, nickname: string) {
+      this.loading = true
+      try {
+        const { data } = await http.post<ApiBody<{ token: string; user: StaffUser }>>('/auth/register', {
+          username,
+          password,
+          nickname,
+        })
+        if (data.code !== 0) throw new Error(data.message || '注册失败')
+        this.token = data.data.token
+        this.user = data.data.user
+        sessionStorage.setItem(TOKEN_KEY, data.data.token)
+        sessionStorage.setItem(USER_KEY, JSON.stringify(data.data.user))
+      } finally {
+        this.loading = false
+      }
+    },
     logout() {
       this.token = null
       this.user = null

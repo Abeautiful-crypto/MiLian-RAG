@@ -43,11 +43,31 @@ def sse_chat(payload: dict, headers: dict | None = None) -> tuple[str, dict]:
 def main() -> int:
     failures: list[str] = []
 
-    # 1. 客服匿名问答：只能拿到 service+public
-    answer, info = sse_chat(
-        {"app_type": "customer", "question": "怎么申请退款？"},
-        {"X-Anon-Id": "anon-smoke", "X-App-Type": "customer"},
+    # 1. 客服端：未登录 401（AC-14），注册/登录后提问且只能拿到 service+public
+    import time as _time
+
+    anon = httpx.post(f"{API}/chat/stream", json={"app_type": "customer", "question": "怎么申请退款？"}, timeout=10)
+    print("[客服] 未登录提问:", anon.status_code)
+    if anon.status_code != 401:
+        failures.append(f"客服端未登录应 401，实际 {anon.status_code}")
+
+    username = f"cust{int(_time.time()) % 1000000}"
+    reg = httpx.post(
+        f"{API}/auth/register",
+        json={"username": username, "password": "cust123456", "nickname": "回归客户"},
+        timeout=15,
     )
+    if reg.status_code != 200 or reg.json().get("code") != 0:
+        failures.append(f"客户注册失败: {reg.status_code} {reg.text[:120]}")
+        cust_headers = {}
+    else:
+        cust_headers = {
+            "Authorization": f"Bearer {reg.json()['data']['token']}",
+            "X-App-Type": "customer",
+        }
+        print("[客服] 注册并登录:", username)
+
+    answer, info = sse_chat({"app_type": "customer", "question": "怎么申请退款？"}, cust_headers)
     print("[客服] answer:", answer[:80])
     print("[客服] refs:", len(info["refs"]), "blocked:", info["blocked_count"])
     if not answer:
@@ -56,7 +76,8 @@ def main() -> int:
         failures.append("客服端召回了员工手册内容（越权）")
 
     # 2. 员工登录 + 问答
-    login = httpx.post(f"{API}/auth/login", json={"username": "staff01", "password": "staff123"}, timeout=10)
+    # 员工端与坐席端共用管理员账号（系统只保留一个后台账号）
+    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "admin123"}, timeout=10)
     if login.status_code != 200:
         failures.append(f"员工登录失败: {login.status_code} {login.text[:80]}")
         staff_headers = {}

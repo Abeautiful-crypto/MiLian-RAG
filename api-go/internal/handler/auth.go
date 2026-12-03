@@ -40,6 +40,37 @@ func Login(d *Deps) gin.HandlerFunc {
 	}
 }
 
+type registerRequest struct {
+	Username string `json:"username" binding:"required,max=32"`
+	Password string `json:"password" binding:"required,max=128"`
+	Nickname string `json:"nickname" binding:"max=64"`
+}
+
+// Register 处理 POST /api/v1/auth/register（C 端客户自助注册，FR-26）。
+func Register(d *Deps) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req registerRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			response.Fail(c, errcode.CodeBadRequest, "请填写账号与密码")
+			return
+		}
+		result, err := d.Auth.Register(req.Username, req.Password, req.Nickname)
+		if err != nil {
+			switch {
+			case errors.Is(err, service.ErrInvalidUsername), errors.Is(err, service.ErrInvalidPassword):
+				response.Fail(c, errcode.CodeBadRequest, err.Error())
+			case errors.Is(err, service.ErrUsernameTaken):
+				response.Fail(c, errcode.CodeConflict, "用户名已被占用，换一个试试")
+			default:
+				d.Log.Error("register failed", zap.Error(err), zap.String("request_id", response.RequestID(c)))
+				response.Fail(c, errcode.CodeInternal, "")
+			}
+			return
+		}
+		response.OK(c, result)
+	}
+}
+
 // Me 处理 GET /api/v1/auth/me。
 func Me(d *Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {

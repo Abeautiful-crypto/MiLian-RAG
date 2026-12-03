@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/milian/rag/api-go/internal/model"
+	"github.com/milian/rag/api-go/internal/pkg/auth"
 	"github.com/milian/rag/api-go/internal/pkg/jwtx"
 )
 
@@ -18,6 +19,9 @@ var (
 	ErrInvalidCredentials = errors.New("用户名或密码错误")
 	ErrUserDisabled       = errors.New("账号已停用")
 	ErrUserNotFound       = errors.New("用户不存在")
+	ErrInvalidUsername    = errors.New("用户名需 3-32 位")
+	ErrInvalidPassword    = errors.New("密码至少 6 位")
+	ErrUsernameTaken      = errors.New("用户名已被占用")
 )
 
 // UserInfo 是返回给前端的用户信息。
@@ -86,6 +90,54 @@ func (s *AuthService) Login(username, password string) (*LoginResult, error) {
 
 	info, _ := s.userInfo(user)
 	return &LoginResult{Token: token, ExpiresIn: int64(s.expire.Seconds()), User: info}, nil
+}
+
+// Register 注册 C 端客户账号（role=customer），成功后直接返回登录态。
+//
+// 说明：客服 H5 改为需登录（FR-26），账号用于会话归属与转人工识别。
+func (s *AuthService) Register(username, password, nickname string) (*LoginResult, error) {
+	username = strings.TrimSpace(username)
+	if length := len([]rune(username)); length < 3 || length > 32 {
+		return nil, ErrInvalidUsername
+	}
+	if len([]rune(password)) < 6 {
+		return nil, ErrInvalidPassword
+	}
+	if s.db == nil {
+		return nil, errors.New("数据库未就绪")
+	}
+
+	var count int64
+	if err := s.db.Model(&model.User{}).Where("username = ?", username).Count(&count).Error; err != nil {
+		return nil, err
+	}
+	if count > 0 {
+		return nil, ErrUsernameTaken
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	display := strings.TrimSpace(nickname)
+	if display == "" {
+		display = username
+	}
+	user := &model.User{
+		Username:     username,
+		PasswordHash: string(hash),
+		DisplayName:  display,
+		Role:         auth.RoleCustomer,
+		Status:       1,
+	}
+	if err := s.db.Create(user).Error; err != nil {
+		// 只有唯一键冲突才算"已占用"，其余数据库错误要原样上抛（避免掩盖约束问题）
+		if strings.Contains(strings.ToLower(err.Error()), "duplicate") {
+			return nil, ErrUsernameTaken
+		}
+		return nil, err
+	}
+	return s.Login(username, password)
 }
 
 // Me 返回当前用户信息。

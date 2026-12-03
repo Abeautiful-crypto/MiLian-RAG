@@ -8,6 +8,8 @@ const (
 	RoleAdmin  = "admin"
 	RoleEditor = "editor"
 	RoleStaff  = "staff"
+	// RoleCustomer 是 C 端客户账号（客服 H5 注册所得），只能访问 service+public。
+	RoleCustomer = "customer"
 )
 
 // 应用类型（三端身份）。

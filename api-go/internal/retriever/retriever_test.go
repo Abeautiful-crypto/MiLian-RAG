@@ -203,3 +203,27 @@ func TestWithCategory_ZeroIsNoop(t *testing.T) {
 		t.Fatal("category_id=0 应保持不限")
 	}
 }
+
+func TestFromCtx_CustomerRoleStaysPublicOnly(t *testing.T) {
+	configure(t, &fakeSearcher{})
+	// 登录的客户账号（role=customer）不得因"已登录"获得员工权限
+	ctx := withIdentity(&auth.Identity{UserID: 9, Role: auth.RoleCustomer, LoggedIn: true})
+
+	r, err := retriever.FromCtx(ctx)
+	if err != nil {
+		t.Fatalf("客户登录后应可构造检索器: %v", err)
+	}
+	filter := r.Filter()
+	if len(filter.KbTypes) != 1 || filter.KbTypes[0] != "service" {
+		t.Fatalf("客户账号 kb_type 必须只有 service，实际 %v", filter.KbTypes)
+	}
+	if len(filter.Scopes) != 1 || filter.Scopes[0] != "public" {
+		t.Fatalf("客户账号 scope 必须只有 public，实际 %v", filter.Scopes)
+	}
+	if filter.AllowConfidential {
+		t.Fatal("客户账号绝不能允许 confidential")
+	}
+	if got := filter.FilterExpr(); got != `kb_type in ["service"] and scope in ["public"]` {
+		t.Fatalf("客户过滤表达式不对: %s", got)
+	}
+}
