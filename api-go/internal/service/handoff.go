@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -15,6 +16,7 @@ var (
 	ErrInvalidTransition = errors.New("当前会话状态不允许该操作")
 	ErrAssignNotFound    = errors.New("排队记录不存在")
 	ErrAlreadyInService  = errors.New("已有坐席正在服务")
+	ErrEmptyReply        = errors.New("回复内容不能为空")
 )
 
 // allowedTransitions 是唯一合法的状态迁移表，其余一律拒绝（constraints.md §转人工铁律 1）。
@@ -64,10 +66,50 @@ type HandoffRepository interface {
 	CountWaitingBefore(ctx context.Context, priority int8, queuedAt time.Time) (int, error)
 }
 
+// QueueItem 是待接入队列项。
+type QueueItem struct {
+	AssignID     uint64    `json:"assign_id"`
+	SessionID    uint64    `json:"session_id"`
+	SessionKey   string    `json:"session_key"`
+	CustomerName string    `json:"customer_name"`
+	AppType      string    `json:"app_type"`
+	Title        string    `json:"title"`
+	Reason       string    `json:"reason"`
+	Priority     int8      `json:"priority"`
+	QueuedAt     time.Time `json:"queued_at"`
+	WaitSeconds  int       `json:"wait_seconds"`
+}
+
+// QueueLister 由 repository 实现（队列联表查询）。
+type QueueLister interface {
+	ListQueue(ctx context.Context, limit int) ([]QueueRow, error)
+}
+
+// QueueRow 是队列查询结果（gorm tag 供 Raw Scan 映射列名）。
+type QueueRow struct {
+	AssignID     uint64    `gorm:"column:assign_id"`
+	SessionID    uint64    `gorm:"column:session_id"`
+	SessionKey   string    `gorm:"column:session_key"`
+	CustomerName string    `gorm:"column:customer_name"`
+	AppType      string    `gorm:"column:app_type"`
+	Title        string    `gorm:"column:title"`
+	Reason       string    `gorm:"column:reason"`
+	Priority     int8      `gorm:"column:priority"`
+	QueuedAt     time.Time `gorm:"column:queued_at"`
+}
+
+// MessageStore 是坐席消息读写（由 ChatRepo 实现）。
+type MessageStore interface {
+	AppendMessage(ctx context.Context, sessionID uint64, role, content, refsJSON, status string, degraded bool) (*model.ChatMessage, error)
+	ListMessages(ctx context.Context, sessionKey string) ([]model.ChatMessage, error)
+}
+
 // HandoffService 是转人工状态机（所有迁移只能走这里）。
 type HandoffService struct {
-	repo HandoffRepository
-	log  *zap.Logger
+	repo     HandoffRepository
+	queue    QueueLister
+	messages MessageStore
+	log      *zap.Logger
 }
 
 // NewHandoffService 构造。
@@ -76,6 +118,85 @@ func NewHandoffService(repo HandoffRepository, log *zap.Logger) *HandoffService 
 		log = zap.NewNop()
 	}
 	return &HandoffService{repo: repo, log: log}
+}
+
+// WithQueue 注入队列查询能力（坐席工作台）。
+func (s *HandoffService) WithQueue(queue QueueLister) *HandoffService {
+	s.queue = queue
+	return s
+}
+
+// WithMessages 注入消息读写能力（坐席回复落 chat_message）。
+func (s *HandoffService) WithMessages(store MessageStore) *HandoffService {
+	s.messages = store
+	return s
+}
+
+// Queue 返回待接入队列（优先级高的在前，附等待秒数）。
+func (s *HandoffService) Queue(ctx context.Context, limit int) ([]QueueItem, error) {
+	if s.queue == nil {
+		return nil, errors.New("队列未配置")
+	}
+	rows, err := s.queue.ListQueue(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	items := make([]QueueItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, QueueItem{
+			AssignID:     row.AssignID,
+			SessionID:    row.SessionID,
+			SessionKey:   row.SessionKey,
+			CustomerName: row.CustomerName,
+			AppType:      row.AppType,
+			Title:        row.Title,
+			Reason:       row.Reason,
+			Priority:     row.Priority,
+			QueuedAt:     row.QueuedAt,
+			WaitSeconds:  int(now.Sub(row.QueuedAt).Seconds()),
+		})
+	}
+	return items, nil
+}
+
+// Reply 坐席回复：必须是本人接入且会话处于 agent_chatting。
+func (s *HandoffService) Reply(ctx context.Context, sessionID, seatID uint64, content string) (*model.ChatMessage, error) {
+	if strings.TrimSpace(content) == "" {
+		return nil, ErrEmptyReply
+	}
+	if s.messages == nil {
+		return nil, errors.New("消息存储未配置")
+	}
+	session, err := s.repo.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil {
+		return nil, ErrSessionDenied
+	}
+	if session.Status != model.SessionChatting || session.SeatID != seatID {
+		return nil, ErrSessionDenied
+	}
+	return s.messages.AppendMessage(ctx, sessionID, model.RoleAgent, strings.TrimSpace(content), "[]", model.MessageOK, false)
+}
+
+// SessionMessages 坐席查看会话消息（只允许本人接入的会话）。
+func (s *HandoffService) SessionMessages(ctx context.Context, sessionID, seatID uint64) ([]model.ChatMessage, error) {
+	if s.messages == nil {
+		return nil, errors.New("消息存储未配置")
+	}
+	session, err := s.repo.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil {
+		return nil, ErrSessionDenied
+	}
+	if session.Status == model.SessionChatting && session.SeatID != seatID {
+		return nil, ErrSessionDenied
+	}
+	return s.messages.ListMessages(ctx, session.SessionKey)
 }
 
 // Request 触发转人工（幂等：已有等待/接入记录时返回同一票据）。

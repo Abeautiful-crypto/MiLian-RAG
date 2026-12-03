@@ -250,3 +250,19 @@ body {
   color: var(--text-muted);
   margin: 18px 0 10px;
 }
+
+/* 人工坐席消息：与机器人回答视觉区分 */
+.agent-tag {
+  display: inline-block;
+  font-size: 11px;
+  color: #2b5fd9;
+  background: #eef3ff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  margin-bottom: 4px;
+}
+
+.bubble__content--agent {
+  border: 1px solid #cfdcf8;
+  background: #f7faff;
+}

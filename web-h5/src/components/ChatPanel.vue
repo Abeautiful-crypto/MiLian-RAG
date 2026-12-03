@@ -16,7 +16,8 @@
       </div>
 
       <div v-for="(message, index) in messages" :key="index" class="bubble" :class="`bubble--${message.role}`">
-        <div class="bubble__content">
+        <div class="bubble__content" :class="{ 'bubble__content--agent': message.agent }">
+          <div v-if="message.agent" class="agent-tag">人工客服</div>
           <span>{{ message.content || (message.status === 'streaming' ? '正在检索…' : '') }}</span>
           <div v-if="message.refs.length" class="refs">
             <div class="refs__title">参考来源（{{ message.refs.length }} 条）· 本回答基于 {{ message.refs.length }} 条资料</div>
@@ -57,9 +58,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 
 import { getToken } from '@/stores/staffAuth'
+import { AGENT_POLL_INTERVAL_MS, pickNewAgentMessages, shouldPollAgent } from '@/utils/handoff'
+import http, { type ApiBody } from '@/utils/http'
 import { streamChat, type RefItem } from '@/utils/sse'
 
 interface Message {
@@ -67,6 +70,8 @@ interface Message {
   content: string
   refs: RefItem[]
   status: 'streaming' | 'done' | 'interrupted' | 'failed'
+  /** true 表示这条是人工坐席说的（视觉上与机器人区分） */
+  agent?: boolean
 }
 
 const props = withDefaults(
@@ -96,6 +101,39 @@ const expandedRef = ref('')
 const scrollRef = ref<HTMLElement | null>(null)
 let sessionId = ''
 let controller: AbortController | null = null
+let pollTimer: number | null = null
+const seenAgentIds = new Set<number>()
+
+/** 排队/人工期间轮询坐席消息（复用 /chat/sessions/:id/messages，不新增长连接） */
+function startAgentPoll(sessionKey: string) {
+  if (pollTimer || !sessionKey) return
+  pollTimer = window.setInterval(async () => {
+    try {
+      const { data } = await http.get<ApiBody<{ items: { id: number; role: string; content: string }[] }>>(
+        `/chat/sessions/${sessionKey}/messages`,
+      )
+      if (data.code !== 0) return
+      for (const item of pickNewAgentMessages(data.data.items, seenAgentIds)) {
+        messages.value.push({ role: 'assistant', content: item.content, refs: [], status: 'done', agent: true })
+      }
+      scrollToBottom()
+    } catch {
+      // 轮询失败不打扰用户，下一轮继续
+    }
+  }, AGENT_POLL_INTERVAL_MS)
+}
+
+function stopAgentPoll() {
+  if (pollTimer) {
+    window.clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+onBeforeUnmount(() => {
+  stopAgentPoll()
+  controller?.abort()
+})
 
 const showWelcome = computed(() => messages.value.length === 0)
 const placeholder = computed(() =>
@@ -139,6 +177,7 @@ async function send(text?: string) {
   controller = new AbortController()
   let blockedCount = 0
   let blockedTopScore = 0
+  let handedOff = false
   try {
     await streamChat({
       appType: props.appType,
@@ -153,6 +192,18 @@ async function send(text?: string) {
           sessionId = (event.session_id as string) || sessionId
           blockedCount = Number(event.blocked_count || 0)
           blockedTopScore = Number((event.blocked_top_score as number) || 0)
+          if (event.handoff) {
+            handedOff = true
+          }
+          const status = String(event.session_status || '')
+          if (shouldPollAgent(status)) {
+            startAgentPoll(sessionId)
+          } else if (status === 'bot' || status === 'closed') {
+            stopAgentPoll()
+          }
+        } else if (event.type === 'handoff') {
+          handedOff = true
+          startAgentPoll(sessionId)
         } else if (event.type === 'delta') {
           assistant.content += event.delta || ''
           notice.value = ''
@@ -174,13 +225,14 @@ async function send(text?: string) {
     if (assistant.status === 'streaming') {
       assistant.status = 'done'
     }
-    // 三态文案：未命中 / 无权 / 失败
-    // 只有「被拦截候选确实与被问到的问题相关」时才提示无权，避免与"未检索到"互相矛盾
-    if (!assistant.refs.length && blockedCount > 0 && blockedTopScore >= 0.3) {
+    // 三态文案：已转人工 / 无权 / 未命中（互斥，避免同一轮出现矛盾提示）
+    if (handedOff) {
+      notice.value = ''
+    } else if (!assistant.refs.length && blockedCount > 0 && blockedTopScore >= 0.3) {
       notice.value = `检索到 ${blockedCount} 条仅限内部查阅的内容，当前身份不可见`
       noticeType.value = 'warn'
     } else if (!assistant.refs.length && assistant.status === 'done') {
-      notice.value = '知识库里暂时没有这方面的内容，建议换个问法或联系人工客服（400-800-1234）'
+      notice.value = '知识库里暂时没有这方面的内容，建议换个问法'
       noticeType.value = 'info'
     }
   } catch (error) {

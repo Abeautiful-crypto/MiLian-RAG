@@ -132,3 +132,12 @@
 - 定位证据：后端 `GET /kb/documents?kb_type=service` 恒为 2 条、`GET /kb/categories?kb_type=service` 恒为 4 个，过滤本身正确。
 - 修复：`Layout.vue` 的 `router-view` 加 `:key="$route.fullPath"`；`KbList` 增加 `watch(() => props.kbType)` 重置筛选并重拉分类与列表。
 - 是否上升为约束：是——**列表页必须对路由参数变化重新取数**（已并入 constraints.md §UI 第 6 条）。
+
+### [2026-12-03] F6.4 坐席工作台落点调整：独立 web-agent → 管理端内页
+
+- 分类标签：#计划变更 #前端 #P6
+- 原计划：新建第四个前端产物 `web-agent`（独立端口与构建）。
+- 实际：落在 `web-admin` 的 `/agent` 内页（`views/agent/AgentConsole.vue`）。
+- 理由：坐席与管理员目前是同一账号体系（都需 admin），独立项目会重复登录、布局与部署流水线；内页复用现有鉴权与菜单，少一个容器与一套构建脚本。
+- 影响：FR-25 / AC-15、AC-17 不变；`features.json` F6.4 的 modules/test_files/commands 已同步为 `web-admin`；dev-plan「四端」表述改为「三前端 + 管理端内页」。
+- 是否上升为约束：否（工程实现选择，不影响需求口径）。

@@ -1684,8 +1684,8 @@
       "id": "F6.4",
       "stage": 6,
       "type": "unit",
-      "title": "坐席工作台前端（按原型 5 屏）",
-      "rule_ref": "需求 FR-25，dev-plan P6 出口④；原型 docs/prototype/agent-console.html",
+      "title": "坐席工作台（管理端内页，按原型落地）",
+      "rule_ref": "需求 FR-25 / AC-15、AC-17；原型 docs/prototype/agent-console.html",
       "wbs": [
         "T37"
       ],
@@ -1697,27 +1697,28 @@
         "AC-17"
       ],
       "modules": [
-        "web-agent/src"
+        "web-admin/src"
       ],
       "test_files": [
-        "web-agent/src/utils/queue.test.ts"
+        "web-admin/src/utils/agent.test.ts"
       ],
       "files": [
-        "web-agent/src/views/Console.vue"
+        "web-admin/src/views/agent/AgentConsole.vue"
       ],
       "requires": [
         "F6.3"
       ],
       "assertions": [
-        "工作台三栏：会话队列 / 对话区 / 客户信息 + AI 建议；状态与排队信息来自接口",
-        "坐席状态（在线/忙碌/离线）可切换，离线时不再分配新会话",
-        "结束会话必须填写或生成小结，未填不允许提交",
-        "所有按钮都有真实动作，无占位假数据（constraints.md §UI）"
+        "待接入队列按优先级与等待时长排序，3s 刷新",
+        "点击接入后会话进入 agent_chatting，对话区可见历史消息",
+        "坐席回复写入 chat_message(role=agent)，用户侧轮询可见",
+        "结束当轮必须先填小结，结束后状态回 bot（用户再问仍先由机器人作答）",
+        "所有按钮都有真实接口，无占位数据（constraints.md §UI）"
       ],
       "commands": [
         {
           "name": "vitest",
-          "cwd": "web-agent",
+          "cwd": "web-admin",
           "cmd": [
             "npm",
             "run",
@@ -1728,7 +1729,7 @@
         },
         {
           "name": "build",
-          "cwd": "web-agent",
+          "cwd": "web-admin",
           "cmd": [
             "npm",
             "run",
@@ -1822,13 +1823,13 @@
         "api-go",
         "ai-service",
         "web-h5",
-        "web-agent"
+        "web-admin"
       ],
       "test_files": [
-        "scripts/smoke_handoff.py"
+        "scripts/verify_handoff.py"
       ],
       "files": [
-        "scripts/smoke_handoff.py"
+        "scripts/verify_handoff.py"
       ],
       "requires": [
         "F6.1",
@@ -1875,8 +1876,8 @@
           ]
         },
         {
-          "name": "agent build",
-          "cwd": "web-agent",
+          "name": "admin build",
+          "cwd": "web-admin",
           "cmd": [
             "npm",
             "run",

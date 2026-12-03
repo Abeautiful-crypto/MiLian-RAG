@@ -12,6 +12,8 @@ const (
 const (
 	RoleUser      = "user"
 	RoleAssistant = "assistant"
+	// RoleAgent 是人工坐席回复（与机器人消息视觉区分）。
+	RoleAgent = "agent"
 )
 
 // 消息状态。

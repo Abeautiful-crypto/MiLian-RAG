@@ -75,7 +75,10 @@ func main() {
 		deps.KB = service.NewKBService(kbRepo, deps.Audit, aiClient, deps.Tasks, log)
 
 		chatRepo := repository.NewChatRepo(deps.DB)
-		handoffSvc := service.NewHandoffService(repository.NewHandoffRepo(deps.DB), log)
+		handoffRepo := repository.NewHandoffRepo(deps.DB)
+		handoffSvc := service.NewHandoffService(handoffRepo, log).
+			WithQueue(handoffRepo).
+			WithMessages(chatRepo)
 		deps.Chat = service.NewChatService(aiClient, chatRepo, cfg.Retrieval, log).WithHandoff(handoffSvc)
 		deps.Handoff = handoffSvc
 		deps.Stats = service.NewStatsService(repository.NewStatsRepo(deps.DB))

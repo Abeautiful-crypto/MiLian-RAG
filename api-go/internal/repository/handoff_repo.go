@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/milian/rag/api-go/internal/model"
+	"github.com/milian/rag/api-go/internal/service"
 )
 
 // HandoffRepo 是 chat_session 状态与 chat_assign 的 GORM 实现。
@@ -69,6 +70,47 @@ func (r *HandoffRepo) CreateAssign(ctx context.Context, assign *model.ChatAssign
 // UpdateAssign 更新分配记录字段。
 func (r *HandoffRepo) UpdateAssign(ctx context.Context, id uint64, fields map[string]any) error {
 	return r.db.WithContext(ctx).Model(&model.ChatAssign{}).Where("id = ?", id).Updates(fields).Error
+}
+
+// ListQueue 取待接入队列：优先级高的在前，同级按排队时间（FR-25）。
+func (r *HandoffRepo) ListQueue(ctx context.Context, limit int) ([]service.QueueRow, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	var rows []service.QueueRow
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT a.id AS assign_id, a.session_id, s.session_key, s.user_id,
+		       COALESCE(NULLIF(u.display_name, ''), '客户') AS customer_name,
+		       s.app_type, s.title, a.reason, a.priority, a.queued_at
+		FROM chat_assign a
+		JOIN chat_session s ON s.id = a.session_id
+		LEFT JOIN sys_user u ON u.id = s.user_id
+		WHERE a.status = ? AND s.status = ?
+		ORDER BY a.priority DESC, a.queued_at ASC
+		LIMIT ?`, model.AssignWaiting, model.SessionWaiting, limit).Scan(&rows).Error
+	return rows, err
+}
+
+// ListMessagesBySessionID 查会话消息（坐席侧按 session_id）。
+func (r *HandoffRepo) ListMessagesBySessionID(ctx context.Context, sessionID uint64) ([]model.ChatMessage, error) {
+	var rows []model.ChatMessage
+	err := r.db.WithContext(ctx).Where("session_id = ?", sessionID).Order("seq ASC").Find(&rows).Error
+	return rows, err
+}
+
+// GetCustomer 取会话所属客户（坐席展示用，只返回非敏感字段）。
+func (r *HandoffRepo) GetCustomer(ctx context.Context, userID uint64) (string, string, error) {
+	if userID == 0 {
+		return "", "", nil
+	}
+	var user model.User
+	if err := r.db.WithContext(ctx).Select("display_name", "username").Where("id = ?", userID).First(&user).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", "", nil
+		}
+		return "", "", err
+	}
+	return user.DisplayName, user.Username, nil
 }
 
 // CountWaitingBefore 统计排在前面的人数（优先级更高，或同级但更早排队）。
