@@ -35,6 +35,11 @@ ZERO_TEST_PATTERNS = [
 ]
 TZ = timezone(timedelta(hours=8))
 
+# Windows 控制台默认 GBK，npm/vitest 输出含 ✓ 等 UTF-8 符号会崩；统一转 UTF-8。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 
 def now_iso():
     return datetime.now(TZ).isoformat(timespec="seconds")
@@ -113,6 +118,8 @@ def run_command(spec):
             cwd=cwd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=spec.get("timeout", 1800),
         )
     except FileNotFoundError:

@@ -39,6 +39,23 @@
 
 ## —— 以下为实际开发中追加的问题（按时间倒序）——
 
+### [2026-12-03] 多轮记忆未用 Redis 滑动窗口，改用 MySQL 最近 6 轮原文
+- 分类标签：#多轮 #Redis #降级
+- 现象：按设计应为 Redis 滑动窗口存会话上下文，实际实现读取 MySQL `chat_message` 最近 12 条。
+- 根因：演示环境 Redis 仅承担限流/缓存，会话真相源在 MySQL；引入双写会带来一致性风险，且计划 §6.2 第 7 条允许"多轮摘要压缩降级为最近 3 轮原文"。
+- 解决：以 MySQL 为单一真相源，`ChatService.loadHistory` 固定取 `history_rounds(6)*2` 条消息；`(session_id, seq)` 唯一索引保证幂等；断流消息标 `interrupted`。Redis 保留给限流与后续缓存。
+- 是否上升为约束：否（属于计划允许的降级口径，已在 progress.md W6 记录）。
+- 关联需求：FR-10；AC-07；阶段 P3。
+
+### [2026-12-03] MySQL JSON 列拒绝空字符串，导致任务创建失败（Error 3140）
+- 分类标签：#任务 #MySQL #入库
+- 现象：创建条目返回 200 但 `task_id` 缺失；日志 `Invalid JSON text: "The document is empty." for column 'kb_task.params_json'`。
+- 复现步骤：POST /api/v1/kb/documents（无 strategy 参数）→ 自动入队失败，条目停在待处理。
+- 根因：`model.Task.ParamsJSON` 是 string，零值为 `""`；MySQL 8 的 JSON 列不接受空字符串（必须 NULL 或合法 JSON）。
+- 解决：`Submit` 写入前用 `marshalParams` 归一化，空参数写 `"{}"`；非法序列化也降级为 `"{}"`。
+- 是否上升为约束：是 —— `backend/constraints.md` 已加：JSON 列字段必须写 `"{}"` 或 NULL，禁止空串。
+- 关联需求：FR-12；AC-09；阶段 P2。
+
 ### [2026-12-03] 闸门在 Windows 上找不到 npm（CreateProcess 不解析 .cmd）
 - 分类标签：#工具链 #闸门 #Windows
 - 现象：`feature_gate.py --feature F1.5` 报"命令未找到: npm（未安装或不在 PATH）"，但终端里 `npm` 正常。

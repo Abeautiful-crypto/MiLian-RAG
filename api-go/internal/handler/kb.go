@@ -3,7 +3,12 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -51,12 +56,12 @@ func ListDocuments(d *Deps) gin.HandlerFunc {
 	}
 }
 
-// CreateDocument 处理 POST /api/v1/kb/documents（客服库 scope 锁定 public）。
+// CreateDocument 处理 POST /api/v1/kb/documents（JSON 或 multipart 上传）。
 func CreateDocument(d *Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var input service.CreateDocumentInput
-		if err := c.ShouldBindJSON(&input); err != nil {
-			response.Fail(c, errcode.CodeBadRequest, "请求体格式不正确")
+		input, err := bindDocumentInput(c, d)
+		if err != nil {
+			response.Fail(c, errcode.CodeBadRequest, err.Error())
 			return
 		}
 		result, err := d.KB.Create(c.Request.Context(), input, auth.FromContext(c.Request.Context()))
@@ -189,6 +194,67 @@ func SubmitIngest(d *Deps) gin.HandlerFunc {
 		}
 		response.OK(c, result)
 	}
+}
+
+// bindDocumentInput 兼容 JSON 与 multipart（上传原件）。
+func bindDocumentInput(c *gin.Context, d *Deps) (service.CreateDocumentInput, error) {
+	var input service.CreateDocumentInput
+	contentType := c.GetHeader("Content-Type")
+	if !strings.HasPrefix(contentType, "multipart/form-data") {
+		if err := c.ShouldBindJSON(&input); err != nil {
+			return input, errors.New("请求体格式不正确")
+		}
+		return input, nil
+	}
+
+	input.Title = c.PostForm("title")
+	input.KbType = c.PostForm("kb_type")
+	input.Scope = c.PostForm("scope")
+	input.Content = c.PostForm("content")
+	input.Strategy = c.PostForm("strategy")
+	if v := c.PostForm("dept_id"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			input.DeptID = n
+		}
+	}
+	if v := c.PostForm("category_id"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			input.CategoryID = n
+		}
+	}
+
+	file, err := c.FormFile("file")
+	if err != nil {
+		if input.Content == "" {
+			return input, errors.New("缺少文件或正文")
+		}
+		return input, nil
+	}
+	if d.Config != nil && d.Config.Upload.MaxSize > 0 && file.Size > d.Config.Upload.MaxSize {
+		return input, errors.New("文件超过大小上限")
+	}
+	dir := "data/uploads"
+	if d.Config != nil && d.Config.Upload.Dir != "" {
+		dir = d.Config.Upload.Dir
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return input, errors.New("创建上传目录失败")
+	}
+	safeName := fmt.Sprintf("%d_%s", time.Now().UnixNano(), filepath.Base(file.Filename))
+	target := filepath.Join(dir, safeName)
+	if err := c.SaveUploadedFile(file, target); err != nil {
+		return input, errors.New("保存上传文件失败")
+	}
+	// ai-service 是独立进程/容器，必须传绝对路径（或共享卷内的同一路径）
+	absTarget, err := filepath.Abs(target)
+	if err != nil {
+		return input, errors.New("解析上传路径失败")
+	}
+	input.FilePath = absTarget
+	input.FileName = file.Filename
+	input.FileSize = file.Size
+	input.Mime = file.Header.Get("Content-Type")
+	return input, nil
 }
 
 func failKB(c *gin.Context, d *Deps, err error) {

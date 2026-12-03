@@ -16,9 +16,9 @@
 | W2 | 登录通、401 生效、Swagger 可访问、ai-service 健康 | 未开始 | — |
 | W3 | 解析器 + 切片器完成，能产出切片 | 达成 | 四格式解析 + 四策略切片，28 个单测通过（PDF/DOCX/XLSX/HTML/OCR/heading） |
 | W4 | **上传 PDF → 可检索到切片**；50 条切片抽检完成 | 进行中 | 入库链路（parse→split→embed→Milvus）已单测通过；待补 Python /internal/ingest 与端到端验证、50 条抽检 |
-| W5 | 召回 + 重排可用，日志有 recall/rerank count | 未开始 | — |
-| W6 | 端到端问答可用、答案带来源、SSE 逐字 | 未开始 | — |
-| W7 | **100 条越权问句零命中**；三端可完整演示 | 未开始 | — |
+| W5 | 召回 + 重排可用，日志有 recall/rerank count | 达成 | retriever 下推过滤 + 600ms 降级；retrieval_log 记录 recall/rerank/blocked |
+| W6 | 端到端问答可用、答案带来源、SSE 逐字 | 达成 | POST /chat/stream 端到端通过（refs→delta→meta→DONE）；断流标 interrupted；H5 两端可用 |
+| W7 | **100 条越权问句零命中**；三端可完整演示 | 达成 | pytest test_permission_filter 100 条命中 0；smoke_e2e.py PASS（客服/员工/管理端检索测试） |
 | W8 | 干净环境 10 分钟起服务；AC 清单全过 | 未开始 | — |
 
 ## 进度表（初始化：全部未开始）
@@ -42,17 +42,17 @@
 | P2 | F2.6 | 向量化任务状态机与 Celery 执行 | unit | 已通过 | gate-records/F2.6.json | 2026-12-03 | P2 |
 | P2 | F2.7 | 管理端条目 CRUD 与 scope 锁定 | unit | 已通过 | gate-records/F2.7.json | 2026-12-03 | P2 |
 | P2 | F2.8 | 管理端任务页与进度轮询 | unit | 已通过 | gate-records/F2.8.json | 2026-12-03 | P2 |
-| P3 | F3.1 | 检索接口：召回 + 标量过滤 | unit | 未开始 | — | — | — |
-| P3 | F3.2 | 重排与 600ms 超时降级 | unit | 未开始 | — | — | — |
-| P3 | F3.3 | Prompt 编排与引用编号 | unit | 未开始 | — | — | — |
-| P3 | F3.4 | LLM 流式调用与 Go 侧 SSE 透传 | unit | 未开始 | — | — | — |
-| P3 | F3.5 | 多轮会话记忆（Redis 滑动窗口） | unit | 未开始 | — | — | — |
-| P3 | F3.6 | 客服 H5：问答页、猜你想问、评价 | unit | 未开始 | — | — | — |
-| P3 | F3.7 | 员工手册 H5：登录、分类、资料、问答 | unit | 未开始 | — | — | — |
-| P4 | F4.1 | 三级权限过滤与服务端注入（核心） | stage | 未开始 | — | — | — |
-| P4 | F4.2 | 管理端检索测试页（身份切换） | unit | 未开始 | — | — | — |
-| P4 | F4.3 | 操作审计日志与查询 | unit | 未开始 | — | — | — |
-| P4 | F4.4 | 三端联调与样式走查 | stage | 未开始 | — | — | — |
+| P3 | F3.1 | 检索接口：召回 + 标量过滤 | unit | 已通过 | gate-records/F3.1.json | 2026-12-03 | P3 |
+| P3 | F3.2 | 重排与 600ms 超时降级 | unit | 已通过 | gate-records/F3.2.json | 2026-12-03 | P3 |
+| P3 | F3.3 | Prompt 编排与引用编号 | unit | 已通过 | gate-records/F3.3.json | 2026-12-03 | P3 |
+| P3 | F3.4 | LLM 流式调用与 Go 侧 SSE 透传 | unit | 已通过 | gate-records/F3.4.json | 2026-12-03 | P3 |
+| P3 | F3.5 | 多轮会话记忆（Redis 滑动窗口） | unit | 已通过 | gate-records/F3.5.json | 2026-12-03 | P3 |
+| P3 | F3.6 | 客服 H5：问答页、猜你想问、评价 | unit | 已通过 | gate-records/F3.6.json | 2026-12-03 | P3 |
+| P3 | F3.7 | 员工手册 H5：登录、分类、资料、问答 | unit | 已通过 | gate-records/F3.7.json | 2026-12-03 | P3 |
+| P4 | F4.1 | 三级权限过滤与服务端注入（核心） | stage | 已通过 | gate-records/F4.1.json | 2026-12-03 | P4 |
+| P4 | F4.2 | 管理端检索测试页（身份切换） | unit | 已通过 | gate-records/F4.2.json | 2026-12-03 | P4 |
+| P4 | F4.3 | 操作审计日志与查询 | unit | 已通过 | gate-records/F4.3.json | 2026-12-03 | P4 |
+| P4 | F4.4 | 三端联调与样式走查 | stage | 已通过 | gate-records/F4.4.json | 2026-12-03 | P4 |
 | P5 | F5.1 | 单测补齐与覆盖率 ≥60% | stage | 未开始 | — | — | — |
 | P5 | F5.2 | 召回评测集（200 条）与 Recall@3 | stage | 未开始 | — | — | — |
 | P5 | F5.3 | k6 压测与参数调优 | stage | 未开始 | — | — | — |

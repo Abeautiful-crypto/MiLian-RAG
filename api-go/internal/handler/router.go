@@ -24,6 +24,7 @@ type Deps struct {
 	KB     KBService
 	Tasks  *service.TaskService
 	Audit  *service.AuditService
+	Chat   *service.ChatService
 	AI     *client.AIClient
 }
 
@@ -59,6 +60,21 @@ func NewRouter(d *Deps) *gin.Engine {
 	taskGroup := api.Group("/tasks", adminWrite...)
 	taskGroup.GET("", ListTasks(d))
 	taskGroup.GET("/:id", GetTask(d))
+
+	// 问答：客服端匿名、员工端需登录（由 handler 二次校验 staff）
+	chat := api.Group("/chat", middleware.OptionalAuth(d.Config.JWT.Secret))
+	chat.POST("/stream", ChatStream(d))
+	chat.GET("/sessions", ChatSessions(d))
+	chat.GET("/sessions/:id/messages", ChatMessages(d))
+	chat.GET("/suggestions", Suggestions(d))
+
+	// 管理端检索测试页（仅 admin，用于证明权限过滤生效）
+	adminGroup := api.Group("/admin",
+		middleware.Auth(d.Config.JWT.Secret),
+		middleware.RequireRole(auth.RoleAdmin),
+	)
+	adminGroup.POST("/retrieval-test", RetrievalTest(d))
+	adminGroup.GET("/audit-logs", ListAuditLogs(d))
 
 	return r
 }

@@ -1,0 +1,37 @@
+{
+  "feature": "F4.2",
+  "title": "管理端检索测试页（身份切换）",
+  "stage": "P4",
+  "type": "unit",
+  "result": "PASS",
+  "at": "2026-12-03T17:54:29+08:00",
+  "checks": [
+    {
+      "name": "S1 前置功能点",
+      "ok": true,
+      "detail": "前置全部已通过"
+    },
+    {
+      "name": "S2 模块单测",
+      "ok": true,
+      "detail": "2 模块 / 1 测试文件"
+    },
+    {
+      "name": "S3 专项测试",
+      "ok": true,
+      "detail": "测试文件 1 个均存在"
+    },
+    {
+      "name": "S3 交付文件",
+      "ok": true,
+      "detail": "无交付文件要求"
+    },
+    {
+      "name": "S4/S5 go unit",
+      "ok": true,
+      "detail": "退出码 0",
+      "exit": 0
+    }
+  ],
+  "notes": ""
+}

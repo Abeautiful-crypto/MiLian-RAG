@@ -20,6 +20,7 @@ import (
 	"github.com/milian/rag/api-go/internal/pkg/database"
 	"github.com/milian/rag/api-go/internal/pkg/logger"
 	"github.com/milian/rag/api-go/internal/repository"
+	"github.com/milian/rag/api-go/internal/retriever"
 	"github.com/milian/rag/api-go/internal/service"
 )
 
@@ -72,6 +73,21 @@ func main() {
 		deps.Audit = service.NewAuditService(auditRepo)
 		deps.Tasks = service.NewTaskService(taskRepo, docRepo, aiClient, log)
 		deps.KB = service.NewKBService(kbRepo, deps.Audit, aiClient, deps.Tasks, log)
+
+		chatRepo := repository.NewChatRepo(deps.DB)
+		deps.Chat = service.NewChatService(aiClient, chatRepo, cfg.Retrieval, log)
+		retriever.Configure(aiClient)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// 向量化任务执行器（进程内队列，接口语义与 asynq 一致）
+	var worker *service.TaskWorker
+	if deps.Tasks != nil {
+		worker = service.NewTaskWorker(deps.Tasks, log, 64)
+		worker.Start(ctx, 2)
+		deps.Tasks.SetEnqueuer(worker.Enqueue)
 	}
 
 	srv := &http.Server{
@@ -90,8 +106,6 @@ func main() {
 		}
 	}()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	<-ctx.Done()
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout)
@@ -99,6 +113,9 @@ func main() {
 	log.Info("收到退出信号，开始优雅关闭", zapInt64("timeout_ms", cfg.Server.ShutdownTimeout.Milliseconds()))
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Error("优雅关闭失败", zapErr(err))
+	}
+	if worker != nil {
+		worker.Wait()
 	}
 	log.Info("已退出")
 }

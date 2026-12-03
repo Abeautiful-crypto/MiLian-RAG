@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"go.uber.org/zap"
 
+	"github.com/milian/rag/api-go/internal/dto"
 	"github.com/milian/rag/api-go/internal/model"
 )
 
@@ -19,37 +21,14 @@ var (
 	ErrTaskAlreadyExists = errors.New("已存在活跃任务")
 )
 
-// ChunkPayload 是 ai-service 返回的切片摘要。
-type ChunkPayload struct {
-	Seq         int    `json:"seq"`
-	Content     string `json:"content"`
-	SectionPath string `json:"section_path"`
-	TokenCount  int    `json:"token_count"`
-	IsImageText bool   `json:"is_image_text"`
-}
+// ChunkPayload / IngestRequest / IngestResult 定义在 dto 包（避免与 client 循环依赖）。
+type ChunkPayload = dto.ChunkPayload
 
 // IngestRequest 是调用 ai-service /internal/ingest 的入参。
-type IngestRequest struct {
-	DocID      uint64         `json:"doc_id"`
-	DocVersion string         `json:"doc_version"`
-	KbType     string         `json:"kb_type"`
-	Scope      string         `json:"scope"`
-	DeptID     uint64         `json:"dept_id"`
-	CategoryID uint64         `json:"category_id"`
-	Strategy   string         `json:"strategy"`
-	Params     map[string]any `json:"params"`
-	FilePath   string         `json:"file_path"`
-	Mime       string         `json:"mime"`
-	Content    string         `json:"content"`
-}
+type IngestRequest = dto.IngestRequest
 
 // IngestResult 是入库结果。
-type IngestResult struct {
-	ChunkCount int            `json:"chunk_count"`
-	Chunks     []ChunkPayload `json:"chunks"`
-	Degraded   bool           `json:"degraded"`
-	Backend    string         `json:"backend"`
-}
+type IngestResult = dto.IngestResult
 
 // Ingestor 抽象 ai-service 入库能力（测试用 fake）。
 type Ingestor interface {
@@ -88,7 +67,12 @@ type TaskService struct {
 	log      *zap.Logger
 	// Sleeper 供测试注入（默认 time.Sleep）
 	Sleeper func(d time.Duration)
+	// enqueue 由外部（TaskWorker）注入，Submit 成功后投递执行
+	enqueue func(taskID uint64)
 }
+
+// SetEnqueuer 注入任务投递函数（main 里接 TaskWorker.Enqueue）。
+func (s *TaskService) SetEnqueuer(fn func(taskID uint64)) { s.enqueue = fn }
 
 // NewTaskService 构造。
 func NewTaskService(tasks TaskRepository, docs DocumentRepository, ingestor Ingestor, log *zap.Logger) *TaskService {
@@ -125,6 +109,7 @@ func (s *TaskService) Submit(ctx context.Context, docID uint64, operator uint64,
 		Status:     model.StatusPending,
 		Progress:   0,
 		Strategy:   strategy,
+		ParamsJSON: marshalParams(params),
 		CreatedBy:  operator,
 	}
 	if err := s.tasks.Create(ctx, task); err != nil {
@@ -132,6 +117,9 @@ func (s *TaskService) Submit(ctx context.Context, docID uint64, operator uint64,
 	}
 	if err := s.docs.UpdateStatus(ctx, doc.ID, model.StatusPending, doc.ChunkCount); err != nil {
 		return nil, err
+	}
+	if s.enqueue != nil {
+		s.enqueue(task.ID)
 	}
 	return &SubmitResult{TaskID: task.ID, Status: string(task.Status)}, nil
 }
@@ -293,6 +281,19 @@ func (s *TaskService) handleFailure(ctx context.Context, task *model.Task, doc *
 	s.log.Error("ingest failed permanently",
 		zap.Uint64("task_id", task.ID), zap.Int("attempt", attempt), zap.Error(cause))
 	return fmt.Errorf("入库失败（已重试 %d 次）: %w", attempt, cause)
+}
+
+// marshalParams 序列化切片参数；空参数写 "{}"，
+// 避免 MySQL JSON 列拒绝空字符串（Error 3140）。
+func marshalParams(params map[string]any) string {
+	if len(params) == 0 {
+		return "{}"
+	}
+	data, err := json.Marshal(params)
+	if err != nil {
+		return "{}"
+	}
+	return string(data)
 }
 
 func truncate(s string, limit int) string {

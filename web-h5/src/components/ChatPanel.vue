@@ -1,0 +1,193 @@
+<template>
+  <div class="h5-page">
+    <header class="h5-header">
+      <div>
+        <div class="h5-header__title">{{ title }}</div>
+        <div class="h5-header__sub">{{ subtitle }}</div>
+      </div>
+      <slot name="action" />
+    </header>
+
+    <div ref="scrollRef" class="h5-body">
+      <div v-if="showWelcome" class="welcome">
+        <h2>你好，我是米连智能助手</h2>
+        <p>只依据企业知识库回答，答案可溯源；未检索到会直接告诉你。</p>
+      </div>
+
+      <div v-for="(message, index) in messages" :key="index" class="bubble" :class="`bubble--${message.role}`">
+        <div class="bubble__content">
+          <span>{{ message.content || (message.status === 'streaming' ? '正在检索…' : '') }}</span>
+          <div v-if="message.refs.length" class="refs">
+            <div class="refs__title">参考来源（{{ message.refs.length }} 条）· 本回答基于 {{ message.refs.length }} 条资料</div>
+            <div
+              v-for="(ref, refIndex) in message.refs"
+              :key="ref.chunk_id"
+              class="ref-item"
+              @click="toggleRef(ref.chunk_id)"
+            >
+              [{{ refIndex + 1 }}] 《{{ ref.title }}》<span v-if="ref.section_path"> · {{ ref.section_path }}</span>
+              <span v-if="expandedRef === ref.chunk_id" class="ref-item__meta">{{ ref.content }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="notice" class="notice" :class="`notice--${noticeType}`">{{ notice }}</div>
+
+      <div v-if="showWelcome && suggestions.length" class="suggestions">
+        <button v-for="item in suggestions" :key="item" class="suggestion" @click="send(item)">{{ item }}</button>
+      </div>
+    </div>
+
+    <footer class="h5-footer">
+      <div class="chat-input">
+        <textarea
+          v-model="input"
+          rows="1"
+          :disabled="streaming"
+          :placeholder="placeholder"
+          @keydown.enter.exact.prevent="send()"
+        />
+        <button v-if="!streaming" class="send-btn" :disabled="!input.trim()" @click="send()">发送</button>
+        <button v-else class="send-btn" @click="stop">停止</button>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, reactive, ref } from 'vue'
+
+import { getToken } from '@/stores/staffAuth'
+import { streamChat, type RefItem } from '@/utils/sse'
+
+interface Message {
+  role: 'user' | 'assistant'
+  content: string
+  refs: RefItem[]
+  status: 'streaming' | 'done' | 'interrupted' | 'failed'
+}
+
+const props = withDefaults(
+  defineProps<{
+    appType: 'customer' | 'staff'
+    suggestions?: string[]
+    title?: string
+    subtitle?: string
+  }>(),
+  {
+    suggestions: () => [],
+    title: '米连智能客服',
+    subtitle: '答案仅依据公开知识库',
+  },
+)
+
+const messages = ref<Message[]>([])
+const input = ref('')
+const streaming = ref(false)
+const notice = ref('')
+const noticeType = ref<'info' | 'warn' | 'error'>('info')
+const expandedRef = ref('')
+const scrollRef = ref<HTMLElement | null>(null)
+let sessionId = ''
+let controller: AbortController | null = null
+
+const showWelcome = computed(() => messages.value.length === 0)
+const placeholder = computed(() =>
+  props.appType === 'staff' ? '问制度、流程、工作资料…' : '请输入您的问题…',
+)
+
+function scrollToBottom() {
+  void nextTick(() => {
+    if (scrollRef.value) {
+      scrollRef.value.scrollTop = scrollRef.value.scrollHeight
+    }
+  })
+}
+
+function toggleRef(chunkId: string) {
+  expandedRef.value = expandedRef.value === chunkId ? '' : chunkId
+}
+
+function stop() {
+  controller?.abort()
+}
+
+async function send(text?: string) {
+  const question = (text ?? input.value).trim()
+  if (!question || streaming.value) return
+  input.value = ''
+  notice.value = ''
+  messages.value.push({ role: 'user', content: question, refs: [], status: 'done' })
+  const assistant = reactive<Message>({ role: 'assistant', content: '', refs: [], status: 'streaming' })
+  messages.value.push(assistant)
+  streaming.value = true
+  scrollToBottom()
+
+  const slowTimer = window.setTimeout(() => {
+    if (!assistant.content) {
+      notice.value = '正在检索知识库…'
+      noticeType.value = 'info'
+    }
+  }, 3000)
+
+  controller = new AbortController()
+  let blockedCount = 0
+  try {
+    await streamChat({
+      appType: props.appType,
+      question,
+      sessionId,
+      token: getToken(),
+      signal: controller.signal,
+      onEvent(event) {
+        if (event.type === 'refs') {
+          assistant.refs = event.refs || []
+          sessionId = (event.session_id as string) || sessionId
+          blockedCount = Number(event.blocked_count || 0)
+        } else if (event.type === 'delta') {
+          assistant.content += event.delta || ''
+          notice.value = ''
+          scrollToBottom()
+        } else if (event.type === 'meta') {
+          if (event.degraded) {
+            notice.value = '检索服务降级，回答可能不完整'
+            noticeType.value = 'warn'
+          }
+        } else if (event.type === 'error') {
+          notice.value = `服务暂时不可用，请稍后重试（${event.request_id || '-'}）`
+          noticeType.value = 'error'
+          assistant.status = 'failed'
+        } else if (event.type === 'done') {
+          assistant.status = 'done'
+        }
+      },
+    })
+    if (assistant.status === 'streaming') {
+      assistant.status = 'done'
+    }
+    // 三态文案：未命中 / 无权 / 失败
+    if (!assistant.refs.length && blockedCount > 0) {
+      notice.value = '该内容不在您的查阅范围内'
+      noticeType.value = 'warn'
+    } else if (!assistant.refs.length && assistant.status === 'done') {
+      notice.value = '未检索到相关内容，建议联系人工客服（400-800-1234）'
+      noticeType.value = 'info'
+    }
+  } catch (error) {
+    if (controller.signal.aborted) {
+      assistant.status = 'interrupted'
+      notice.value = '已停止生成，以上为已输出内容'
+      noticeType.value = 'info'
+    } else {
+      assistant.status = 'failed'
+      notice.value = '服务暂时不可用，请稍后重试'
+      noticeType.value = 'error'
+    }
+  } finally {
+    window.clearTimeout(slowTimer)
+    streaming.value = false
+    scrollToBottom()
+  }
+}
+</script>

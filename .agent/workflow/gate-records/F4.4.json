@@ -1,0 +1,48 @@
+{
+  "feature": "F4.4",
+  "title": "三端联调与样式走查",
+  "stage": "P4",
+  "type": "stage",
+  "result": "PASS",
+  "at": "2026-12-03T18:10:08+08:00",
+  "checks": [
+    {
+      "name": "S1 前置功能点",
+      "ok": true,
+      "detail": "前置全部已通过"
+    },
+    {
+      "name": "S2 模块单测",
+      "ok": true,
+      "detail": "2 模块 / 2 测试文件"
+    },
+    {
+      "name": "S3 专项测试",
+      "ok": true,
+      "detail": "测试文件 2 个均存在"
+    },
+    {
+      "name": "S3 交付文件",
+      "ok": true,
+      "detail": "无交付文件要求"
+    },
+    {
+      "name": "S4/S5 admin build",
+      "ok": true,
+      "detail": "退出码 0",
+      "exit": 0
+    },
+    {
+      "name": "S4/S5 h5 build",
+      "ok": true,
+      "detail": "退出码 0",
+      "exit": 0
+    },
+    {
+      "name": "S6/S7 覆盖率与AC",
+      "ok": true,
+      "detail": "三端构建通过；AC-11 客户100条越权问句命中0；AC-12 未登录staff问答401；AC-13 客服库scope锁定public且后端400；端到端冒烟 smoke_e2e.py PASS（refs/delta/meta/DONE + blocked_count=2）"
+    }
+  ],
+  "notes": "三端构建通过；AC-11 客户100条越权问句命中0；AC-12 未登录staff问答401；AC-13 客服库scope锁定public且后端400；端到端冒烟 smoke_e2e.py PASS（refs/delta/meta/DONE + blocked_count=2）"
+}
