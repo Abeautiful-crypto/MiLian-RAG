@@ -187,10 +187,15 @@ def retrieve(payload: RetrieveIn) -> dict[str, Any]:
     # 被拦截候选：同一 query 的宽检索与过滤检索差集（用于 retrieval_log.blocked_ids）
     wide = store.search(query_vector, "", top_k)
     filtered_ids = {hit.chunk_id for hit in hits}
-    blocked_ids = [hit.chunk_id for hit in wide if hit.chunk_id not in filtered_ids]
+    blocked_hits = [hit for hit in wide if hit.chunk_id not in filtered_ids]
+    # 分数用于前端区分「没检索到」与「有内部匹配但无权」（避免两句矛盾文案）
+    visible_top = max((hit.score for hit in hits), default=0.0)
+    blocked_top = max((hit.score for hit in blocked_hits), default=0.0)
     return {
         "items": [hit.to_dict() for hit in hits],
-        "blocked_ids": blocked_ids,
+        "blocked_ids": [hit.chunk_id for hit in blocked_hits],
+        "visible_top_score": round(float(visible_top), 6),
+        "blocked_top_score": round(float(blocked_top), 6),
         "backend": store.backend,
         "degraded": bool(getattr(store, "degraded", False)),
     }

@@ -62,6 +62,9 @@ func (r *KBRepo) List(ctx context.Context, filter service.ListFilter) ([]model.D
 	if filter.Keyword != "" {
 		query = query.Where("title LIKE ?", "%"+filter.Keyword+"%")
 	}
+	if filter.CategoryID > 0 {
+		query = query.Where("category_id = ?", filter.CategoryID)
+	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err

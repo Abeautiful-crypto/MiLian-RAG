@@ -51,12 +51,13 @@ type UpdateDocumentInput struct {
 
 // ListFilter 是条目列表筛选。
 type ListFilter struct {
-	KbType   string
-	Status   string
-	Scope    string
-	Keyword  string
-	Page     int
-	PageSize int
+	KbType     string
+	Status     string
+	Scope      string
+	Keyword    string
+	CategoryID uint64
+	Page       int
+	PageSize   int
 }
 
 // KBRepository 是条目持久化接口。

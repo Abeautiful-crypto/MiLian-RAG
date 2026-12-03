@@ -27,9 +27,10 @@ const (
 )
 
 type chatRequest struct {
-	AppType   string `json:"app_type"`
-	Question  string `json:"question"`
-	SessionID string `json:"session_id"`
+	AppType    string `json:"app_type"`
+	Question   string `json:"question"`
+	SessionID  string `json:"session_id"`
+	CategoryID uint64 `json:"category_id"`
 }
 
 func writeSSE(c *gin.Context, payload any) {
@@ -85,6 +86,7 @@ func ChatStream(d *Deps) gin.HandlerFunc {
 			SessionKey: req.SessionID,
 			Identity:   identity,
 			RequestID:  response.RequestID(c),
+			CategoryID: req.CategoryID,
 		})
 		if err != nil {
 			if errors.Is(err, service.ErrEmptyQuestion) {
@@ -103,13 +105,15 @@ func ChatStream(d *Deps) gin.HandlerFunc {
 		c.Status(http.StatusOK)
 
 		writeSSE(c, gin.H{
-			"type":          "refs",
-			"refs":          result.Refs,
-			"session_id":    result.SessionKey,
-			"degraded":      result.Degraded,
-			"blocked_count": len(result.BlockedIDs),
-			"recall_count":  result.RecallCount,
-			"filter_expr":   result.FilterExpr,
+			"type":              "refs",
+			"refs":              result.Refs,
+			"session_id":        result.SessionKey,
+			"degraded":          result.Degraded,
+			"blocked_count":     len(result.BlockedIDs),
+			"recall_count":      result.RecallCount,
+			"filter_expr":       result.FilterExpr,
+			"visible_top_score": result.VisibleTopScore,
+			"blocked_top_score": result.BlockedTopScore,
 		})
 
 		answer := ""
@@ -225,6 +229,26 @@ func ChatMessages(d *Deps) gin.HandlerFunc {
 			return
 		}
 		response.OK(c, gin.H{"items": messages, "total": len(messages)})
+	}
+}
+
+// ChatCategories 处理 GET /api/v1/chat/categories（员工端分类目录，只返回名称与 ID，不含内容）。
+func ChatCategories(d *Deps) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if d.KB == nil {
+			response.Fail(c, errcode.CodeInternal, "")
+			return
+		}
+		payload := gin.H{}
+		for _, kbType := range []string{model.KbHandbook, model.KbWork} {
+			items, err := d.KB.Categories(c.Request.Context(), kbType)
+			if err != nil {
+				response.Fail(c, errcode.CodeInternal, "")
+				return
+			}
+			payload[kbType] = items
+		}
+		response.OK(c, payload)
 	}
 }
 

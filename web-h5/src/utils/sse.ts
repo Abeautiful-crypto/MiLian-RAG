@@ -65,6 +65,8 @@ export interface StreamOptions {
   token?: string | null
   anonId?: string
   signal?: AbortSignal
+  /** 制度分类 ID：员工端从分类入口进来时收敛检索范围 */
+  categoryId?: number
   onEvent: (event: SSEEvent) => void
 }
 
@@ -99,6 +101,7 @@ export async function streamChat(options: StreamOptions): Promise<void> {
       app_type: options.appType,
       question: options.question,
       session_id: options.sessionId || '',
+      category_id: options.categoryId || 0,
     }),
     signal: options.signal,
   })

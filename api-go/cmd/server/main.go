@@ -76,6 +76,7 @@ func main() {
 
 		chatRepo := repository.NewChatRepo(deps.DB)
 		deps.Chat = service.NewChatService(aiClient, chatRepo, cfg.Retrieval, log)
+		deps.Stats = service.NewStatsService(repository.NewStatsRepo(deps.DB))
 		retriever.Configure(aiClient)
 	}
 

@@ -101,3 +101,15 @@
 - 完成功能点：F5.1–F5.4
 - 偏差：未在全新机器做 `docker compose build` 全量复演（镜像构建耗时长），步骤已写入 docs/deploy.md
 - 决策记录：k6 不支持逐帧流式，首字口径采用 TTFB（已在确认说明中标注）
+
+## 回归修复（2026-12-03 走查反馈后）
+
+| 问题 | 修复 | 验证 |
+|---|---|---|
+| 概览卡片恒为 `-` | 新增 `GET /admin/stats`（条目/切片/处理中/失败/今日检索/今日拦截 + 分库统计） | `TestAdminStats` + `scripts/verify_fixes.py` [1] |
+| 三个知识库页面一样 | KbList 增加分类侧栏与 `category_id` 过滤，三页标题/分类来源不同 | 页面走查 |
+| 失败任务无处置 | `POST /tasks/:id/retry` + 前端重试按钮 + 失败原因人话化 + 源文件丢失提示 | [4] 重试 200 / 409 可操作提示 |
+| 不能上传文档 | 新增条目支持 multipart 上传（字段 `file`），backend 兼容 txt/md 解析 | [3] 上传→已入库 1 切片 |
+| 账号体系过度 | seed 只保留 `admin`（bcrypt 存 `sys_user`），清理 editor/staff01/staff02 | [5] staff01 登录 401 |
+| 分类只是装饰 | 分类 ID 经 `/chat/categories` 取自数据库，`Retriever.WithCategory` 下推 `category_id == N` | [6] filter 命中、refs=3 |
+| 文案自相矛盾 | retrieve 返回 `visible_top_score/blocked_top_score`，前端按 0.3 阈值二选一 | [7] 发票问题→"未检索到" |

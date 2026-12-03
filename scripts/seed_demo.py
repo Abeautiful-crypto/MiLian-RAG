@@ -69,13 +69,33 @@ def main() -> int:
         return 1
     headers = {"Authorization": f"Bearer {login.json()['data']['token']}"}
 
+    # 用数据库里的真实分类 ID（8 个制度分类），分类问答才能命中
+    categories = httpx.get(
+        f"{API}/kb/categories", params={"kb_type": "handbook"}, headers=headers, timeout=20
+    ).json()["data"]["items"]
+    category_map = {item["name"]: item["id"] for item in categories}
+    print("handbook categories:", category_map)
+
+    # 幂等：先删掉历史同名条目（分类 ID 修正后需要重新入库）
+    titles = {f"{topic}制度" for topic, _ in TOPICS}
+    existing = httpx.get(
+        f"{API}/kb/documents", params={"kb_type": "handbook", "page_size": 200}, headers=headers, timeout=30
+    ).json()["data"]["items"]
+    removed = 0
+    for item in existing:
+        if item["title"] in titles:
+            httpx.delete(f"{API}/kb/documents/{item['id']}", headers=headers, timeout=30)
+            removed += 1
+    if removed:
+        print(f"reset {removed} demo documents")
+
     created = 0
     for topic, subtitle in TOPICS:
         payload = {
             "title": f"{topic}制度",
             "kb_type": "handbook",
             "scope": "staff",
-            "category_id": 1,
+            "category_id": category_map.get(topic, 0),
             "content": build_content(topic, subtitle),
             "strategy": "heading",
         }

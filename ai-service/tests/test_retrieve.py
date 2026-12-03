@@ -94,3 +94,16 @@ def test_retrieve_recall_count_within_bounds(client: TestClient, headers: dict[s
     body = response.json()
     assert 1 <= len(body["items"]) <= 20
     assert body["backend"] in {"local", "milvus"}
+
+
+def test_retrieve_reports_scores_for_blocked_candidates(client: TestClient, headers: dict[str, str]):
+    """前端要区分「没检索到」和「有匹配但无权」，必须拿到两侧分数。"""
+    response = client.post(
+        "/internal/retrieve",
+        json={"query": "年假规定", "filter_expr": CUSTOMER_FILTER, "top_k": 20},
+        headers=headers,
+    )
+    body = response.json()
+    assert "visible_top_score" in body and "blocked_top_score" in body
+    assert body["blocked_top_score"] > 0, "客户问内部制度时应有被拦截候选的分数"
+    assert body["visible_top_score"] < body["blocked_top_score"], "被拦截候选应与问题更相关"

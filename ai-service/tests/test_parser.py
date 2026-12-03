@@ -1,4 +1,4 @@
-"""app/parser 单测：四种格式统一签名、Block 字段、异常路径（FR-01 / AC-01）。"""
+﻿"""app/parser 单测：四种格式统一签名、Block 字段、异常路径（FR-01 / AC-01）。"""
 
 from __future__ import annotations
 
@@ -111,10 +111,10 @@ def test_parse_missing_file_raises(tmp_path):
 
 
 def test_parse_unsupported_type_raises(tmp_path):
-    path = tmp_path / "a.txt"
-    path.write_text("hello", encoding="utf-8")
+    path = tmp_path / "a.bin"
+    path.write_bytes(b"\x00\x01\x02")
     with pytest.raises(ParseError) as exc:
-        parse(str(path))
+        parse(str(path), mime="application/zip")
     assert exc.value.code == "unsupported"
 
 
@@ -150,3 +150,20 @@ def test_is_heading_helper():
     assert is_heading("## 年假规定") == (True, 2)
     assert is_heading("普通段落") == (False, 0)
     assert is_heading("#没有空格") == (False, 0)
+
+
+def test_parse_markdown_recognizes_headings(tmp_path):
+    path = tmp_path / "policy.md"
+    path.write_text("# 差旅制度\n出差需提前申请。\n\n## 报销\n三十日内提交发票。", encoding="utf-8")
+    blocks = parse(str(path), mime="text/markdown")
+    assert is_heading(blocks[0].text)[0] and "差旅制度" in blocks[0].text
+    assert any(is_heading(block.text)[0] and "报销" in block.text for block in blocks)
+    assert not any(is_heading(block.text)[0] for block in blocks if "三十日" in block.text)
+
+
+def test_parse_plain_text_without_extension_hint(tmp_path):
+    path = tmp_path / "note.txt"
+    path.write_text("这是一段纯文本制度说明。", encoding="utf-8")
+    blocks = parse(str(path), mime="text/plain; charset=utf-8")
+    assert len(blocks) == 1
+    assert blocks[0].text == "这是一段纯文本制度说明。"

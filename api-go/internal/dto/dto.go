@@ -64,6 +64,9 @@ type RetrieveResult struct {
 	BlockedIDs []string       `json:"blocked_ids"`
 	Backend    string         `json:"backend"`
 	Degraded   bool           `json:"degraded"`
+	// 分数用于区分「没检索到」与「有匹配但无权」（前端文案不同）
+	VisibleTopScore float64 `json:"visible_top_score"`
+	BlockedTopScore float64 `json:"blocked_top_score"`
 }
 
 // RerankRequest 是 /internal/rerank 入参。

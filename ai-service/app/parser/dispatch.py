@@ -10,6 +10,7 @@ from .docx import parse_docx
 from .html import parse_html
 from .ocr import OCRProvider, get_ocr
 from .pdf import parse_pdf
+from .text import parse_text
 from .xlsx import parse_xlsx
 
 MIME_BY_EXT = {
@@ -18,9 +19,13 @@ MIME_BY_EXT = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".html": "text/html",
     ".htm": "text/html",
+    ".txt": "text/plain",
+    ".md": "text/markdown",
+    ".markdown": "text/markdown",
 }
 
 SUPPORTED = set(MIME_BY_EXT.values()) | {"application/msword", "application/vnd.ms-excel"}
+TEXT_MIMES = {"text/plain", "text/markdown"}
 
 
 def detect_mime(path: str, mime: str = "") -> str:
@@ -45,4 +50,6 @@ def parse(file_path: str, mime: str = "", ocr: OCRProvider | None = None) -> lis
         return parse_xlsx(file_path)
     if resolved == "text/html" or ext in (".html", ".htm"):
         return parse_html(file_path)
+    if resolved in TEXT_MIMES or ext in (".txt", ".md", ".markdown"):
+        return parse_text(file_path)
     raise ParseError("unsupported", f"不支持的文件类型: {resolved or ext or 'unknown'}")

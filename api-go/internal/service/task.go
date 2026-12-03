@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"go.uber.org/zap"
@@ -122,6 +123,47 @@ func (s *TaskService) Submit(ctx context.Context, docID uint64, operator uint64,
 		s.enqueue(task.ID)
 	}
 	return &SubmitResult{TaskID: task.ID, Status: string(task.Status)}, nil
+}
+
+// ErrTaskNotRetryable 表示只有失败任务可以重试。
+var ErrTaskNotRetryable = errors.New("只有失败的任务可以重试")
+
+// ErrSourceMissing 表示源文件已丢失（重试也不会成功，必须重新上传）。
+var ErrSourceMissing = errors.New("源文件已丢失，请重新上传该文档")
+
+// Retry 把失败任务重新入队（清空错误、重试次数 +1，文档回到待处理）。
+func (s *TaskService) Retry(ctx context.Context, taskID uint64) (*SubmitResult, error) {
+	task, err := s.tasks.Get(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if task == nil {
+		return nil, ErrTaskNotFound
+	}
+	if task.Status != model.StatusFailed {
+		return nil, fmt.Errorf("%w: 当前 %s", ErrTaskNotRetryable, task.Status)
+	}
+	// 上传文件被清理/容器重启丢卷时，重试只会再失败一次，直接给出可操作提示
+	if doc, err := s.docs.Get(ctx, task.DocID); err == nil && doc != nil && doc.FilePath != "" {
+		if _, statErr := os.Stat(doc.FilePath); statErr != nil {
+			return nil, ErrSourceMissing
+		}
+	}
+	if err := s.tasks.Update(ctx, taskID, map[string]any{
+		"status":      model.StatusPending,
+		"progress":    0,
+		"error_msg":   "",
+		"retry_count": task.RetryCount + 1,
+	}); err != nil {
+		return nil, err
+	}
+	if err := s.docs.UpdateStatus(ctx, task.DocID, model.StatusPending, 0); err != nil {
+		return nil, err
+	}
+	if s.enqueue != nil {
+		s.enqueue(taskID)
+	}
+	return &SubmitResult{TaskID: taskID, Status: string(model.StatusPending)}, nil
 }
 
 // Run 执行一次入库尝试：待处理 → 处理中 → 已入库 / 失败（或回待处理等待重试）。

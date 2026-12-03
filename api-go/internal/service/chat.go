@@ -82,21 +82,25 @@ type AskRequest struct {
 	SessionKey string
 	Identity   *auth.Identity
 	RequestID  string
+	// CategoryID > 0 时把检索收敛到该制度分类（员工端分类入口使用）
+	CategoryID uint64
 }
 
 // AskResult 是问答准备结果（Stream 为 nil 表示无资料，走固定话术）。
 type AskResult struct {
-	SessionID   uint64
-	SessionKey  string
-	Refs        []Ref
-	RecallCount int
-	RerankCount int
-	BlockedIDs  []string
-	Degraded    bool
-	FilterExpr  string
-	LatencyMS   int
-	Stream      io.ReadCloser
-	History     []map[string]string
+	SessionID       uint64
+	SessionKey      string
+	Refs            []Ref
+	RecallCount     int
+	RerankCount     int
+	BlockedIDs      []string
+	Degraded        bool
+	FilterExpr      string
+	LatencyMS       int
+	VisibleTopScore float64
+	BlockedTopScore float64
+	Stream          io.ReadCloser
+	History         []map[string]string
 }
 
 // ChatService 编排检索 → 重排 → 生成。
@@ -143,19 +147,25 @@ func (s *ChatService) Ask(ctx context.Context, rc *retriever.Retriever, req AskR
 
 	history := s.loadHistory(ctx, sessionKey)
 	start := time.Now()
-	recall, err := rc.Retrieve(ctx, question, s.topK())
+	searcher := rc
+	if req.CategoryID > 0 {
+		searcher = rc.WithCategory(req.CategoryID)
+	}
+	recall, err := searcher.Retrieve(ctx, question, s.topK())
 	if err != nil {
 		return nil, err
 	}
 
 	result := &AskResult{
-		SessionID:   session.ID,
-		SessionKey:  sessionKey,
-		RecallCount: recall.RecallCount,
-		BlockedIDs:  recall.BlockedIDs,
-		Degraded:    recall.Degraded,
-		FilterExpr:  recall.FilterExpr,
-		History:     history,
+		SessionID:       session.ID,
+		SessionKey:      sessionKey,
+		RecallCount:     recall.RecallCount,
+		BlockedIDs:      recall.BlockedIDs,
+		Degraded:        recall.Degraded,
+		FilterExpr:      recall.FilterExpr,
+		History:         history,
+		VisibleTopScore: recall.VisibleTopScore,
+		BlockedTopScore: recall.BlockedTopScore,
 	}
 
 	if recall.RecallCount > 0 {

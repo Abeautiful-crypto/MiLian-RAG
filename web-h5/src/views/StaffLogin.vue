@@ -9,7 +9,7 @@
     <form class="login__form" @submit.prevent="onSubmit">
       <label>
         <span>工号 / 账号</span>
-        <input v-model="form.username" autocomplete="username" placeholder="例如 staff01" />
+        <input v-model="form.username" autocomplete="username" placeholder="账号" />
       </label>
       <label>
         <span>密码</span>
@@ -21,7 +21,7 @@
       </button>
     </form>
 
-    <p class="login__hint">演示账号：staff01 / staff123（人力资源部）</p>
+    <p class="login__hint">使用管理员账号登录（admin / admin123），可查阅全部制度与工作资料</p>
   </div>
 </template>
 

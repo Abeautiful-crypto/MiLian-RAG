@@ -376,3 +376,47 @@ func TestTaskRun_EmptyChunksTreatedAsFailure(t *testing.T) {
 		t.Fatal("空切片不得回写为 已入库")
 	}
 }
+
+func TestTask_RetryFailedTask(t *testing.T) {
+	tasks := newFakeTaskRepo()
+	docs := newFakeDocRepo()
+	ingestor := &fakeIngestor{result: &service.IngestResult{ChunkCount: 2}}
+	svc := service.NewTaskService(tasks, docs, ingestor, nil)
+	ctx := context.Background()
+
+	task := &model.Task{DocID: 1, DocVersion: "v1", Status: model.StatusFailed, RetryCount: 2, ErrorMsg: "文件不存在"}
+	if err := tasks.Create(ctx, task); err != nil {
+		t.Fatalf("创建任务失败: %v", err)
+	}
+
+	result, err := svc.Retry(ctx, task.ID)
+	if err != nil {
+		t.Fatalf("重试失败: %v", err)
+	}
+	if result.Status != string(model.StatusPending) {
+		t.Fatalf("重试后应回到待处理，实际 %s", result.Status)
+	}
+	updated, _ := tasks.Get(ctx, task.ID)
+	if updated.RetryCount != 3 || updated.ErrorMsg != "" {
+		t.Fatalf("重试应 +1 并清空错误，实际 %+v", updated)
+	}
+	doc, _ := docs.Get(ctx, 1)
+	if doc.Status != model.StatusPending {
+		t.Fatalf("文档状态应回到待处理，实际 %s", doc.Status)
+	}
+}
+
+func TestTask_RetryRejectsNonFailed(t *testing.T) {
+	tasks := newFakeTaskRepo()
+	docs := newFakeDocRepo()
+	svc := service.NewTaskService(tasks, docs, &fakeIngestor{}, nil)
+	ctx := context.Background()
+
+	task := &model.Task{DocID: 1, DocVersion: "v1", Status: model.StatusDone}
+	if err := tasks.Create(ctx, task); err != nil {
+		t.Fatalf("创建任务失败: %v", err)
+	}
+	if _, err := svc.Retry(ctx, task.ID); !errors.Is(err, service.ErrTaskNotRetryable) {
+		t.Fatalf("已完成任务不得重试，实际 %v", err)
+	}
+}

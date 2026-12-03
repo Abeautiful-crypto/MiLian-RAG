@@ -49,6 +49,7 @@ export async function fetchDocuments(params: {
   page_size?: number
   status?: string
   keyword?: string
+  category_id?: number
 }) {
   const { data } = await http.get<ApiBody<{ items: KbDocument[]; total: number }>>('/kb/documents', { params })
   return data
@@ -61,8 +62,34 @@ export async function createDocument(payload: {
   dept_id?: number
   category_id?: number
   content: string
+  strategy?: string
 }) {
   const { data } = await http.post<ApiBody<{ id: number; status: string; task_id?: number }>>('/kb/documents', payload)
+  return data
+}
+
+export async function createDocumentWithFile(payload: {
+  title: string
+  kb_type: KbType
+  scope: Scope
+  dept_id?: number
+  category_id?: number
+  strategy?: string
+  file: File
+}) {
+  const form = new FormData()
+  form.append('title', payload.title)
+  form.append('kb_type', payload.kb_type)
+  form.append('scope', payload.scope)
+  if (payload.dept_id) form.append('dept_id', String(payload.dept_id))
+  if (payload.category_id) form.append('category_id', String(payload.category_id))
+  form.append('strategy', payload.strategy || 'recursive')
+  // 后端 multipart 字段名固定为 file
+  form.append('file', payload.file)
+  const { data } = await http.post<ApiBody<{ id: number; status: string; task_id?: number }>>(
+    '/kb/documents',
+    form,
+  )
   return data
 }
 
@@ -96,6 +123,26 @@ export async function fetchTasks(params: { page?: number; page_size?: number; st
 
 export async function fetchTask(id: number) {
   const { data } = await http.get<ApiBody<TaskItem>>(`/tasks/${id}`)
+  return data
+}
+
+export async function retryTask(id: number) {
+  const { data } = await http.post<ApiBody<{ task_id: number; status: string }>>(`/tasks/${id}/retry`)
+  return data
+}
+
+export interface AdminStats {
+  document_count: number
+  chunk_count: number
+  running_tasks: number
+  failed_tasks: number
+  search_today: number
+  blocked_today: number
+  by_kb_type: { kb_type: string; count: number }[]
+}
+
+export async function fetchStats() {
+  const { data } = await http.get<ApiBody<AdminStats>>('/admin/stats')
   return data
 }
 

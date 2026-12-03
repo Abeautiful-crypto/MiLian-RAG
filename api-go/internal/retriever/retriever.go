@@ -29,6 +29,8 @@ type Filter struct {
 	Scopes            []string
 	DeptID            uint64
 	AllowConfidential bool
+	// CategoryID > 0 时额外按制度分类收敛（只会更严格，不会放宽权限）
+	CategoryID uint64
 }
 
 // Retriever 是带权限过滤的检索器（构造不导出）。
@@ -39,12 +41,14 @@ type Retriever struct {
 
 // Result 是检索结果。
 type Result struct {
-	Items       []client.RetrieveItem
-	BlockedIDs  []string
-	FilterExpr  string
-	RecallCount int
-	Backend     string
-	Degraded    bool
+	Items           []client.RetrieveItem
+	BlockedIDs      []string
+	FilterExpr      string
+	RecallCount     int
+	Backend         string
+	Degraded        bool
+	VisibleTopScore float64
+	BlockedTopScore float64
 }
 
 var defaultSearcher Searcher
@@ -105,7 +109,21 @@ func (f Filter) FilterExpr() string {
 	} else {
 		parts = append(parts, fmt.Sprintf("scope in %s", quoteList(f.Scopes)))
 	}
+	if f.CategoryID > 0 {
+		parts = append(parts, fmt.Sprintf("category_id == %d", f.CategoryID))
+	}
 	return strings.Join(parts, " and ")
+}
+
+// WithCategory 返回附加分类条件的副本（分类只是收窄，不能放宽权限）。
+func (r *Retriever) WithCategory(categoryID uint64) *Retriever {
+	if categoryID == 0 {
+		return r
+	}
+	cloned := *r
+	cloned.filter = r.Filter()
+	cloned.filter.CategoryID = categoryID
+	return &cloned
 }
 
 // Retrieve 执行召回（过滤下推，不是查完再过滤）。
@@ -125,12 +143,14 @@ func (r *Retriever) Retrieve(ctx context.Context, query string, topK int) (*Resu
 		return nil, err
 	}
 	result := &Result{
-		Items:       resp.Items,
-		BlockedIDs:  resp.BlockedIDs,
-		FilterExpr:  expr,
-		RecallCount: len(resp.Items),
-		Backend:     resp.Backend,
-		Degraded:    resp.Degraded,
+		Items:           resp.Items,
+		BlockedIDs:      resp.BlockedIDs,
+		FilterExpr:      expr,
+		RecallCount:     len(resp.Items),
+		Backend:         resp.Backend,
+		Degraded:        resp.Degraded,
+		VisibleTopScore: resp.VisibleTopScore,
+		BlockedTopScore: resp.BlockedTopScore,
 	}
 	// 双保险：本地/远端任何实现都必须只返回允许范围内的数据
 	for _, item := range result.Items {

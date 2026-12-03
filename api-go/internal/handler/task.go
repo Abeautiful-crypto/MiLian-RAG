@@ -47,3 +47,30 @@ func GetTask(d *Deps) gin.HandlerFunc {
 		response.OK(c, task)
 	}
 }
+
+// RetryTask 处理 POST /api/v1/tasks/:id/retry（失败任务重试，前端"重试"按钮）。
+func RetryTask(d *Deps) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+		if err != nil || id == 0 {
+			response.Fail(c, errcode.CodeBadRequest, "id 不合法")
+			return
+		}
+		result, err := d.Tasks.Retry(c.Request.Context(), id)
+		if err != nil {
+			switch {
+			case errors.Is(err, service.ErrTaskNotFound):
+				response.Fail(c, errcode.CodeNotFound, "资源不存在")
+			case errors.Is(err, service.ErrTaskNotRetryable):
+				response.Fail(c, errcode.CodeConflict, "只有失败的任务可以重试")
+			case errors.Is(err, service.ErrSourceMissing):
+				response.Fail(c, errcode.CodeConflict, "源文件已丢失，请删除该条目后重新上传")
+			default:
+				d.Log.Error("retry task failed", zap.Error(err))
+				response.Fail(c, errcode.CodeInternal, "")
+			}
+			return
+		}
+		response.OK(c, result)
+	}
+}

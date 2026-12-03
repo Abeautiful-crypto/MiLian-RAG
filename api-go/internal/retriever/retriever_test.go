@@ -166,3 +166,40 @@ func TestRetrieve_SearcherErrorPropagates(t *testing.T) {
 		t.Fatal("上游错误必须向上传播")
 	}
 }
+
+func TestFilterExpr_WithCategory(t *testing.T) {
+	filter := retriever.Filter{
+		KbTypes: []string{"handbook"}, Scopes: []string{"public", "staff"},
+		DeptID: 2, AllowConfidential: true, CategoryID: 7,
+	}
+	if expr := filter.FilterExpr(); !strings.Contains(expr, "category_id == 7") {
+		t.Fatalf("分类必须下推到检索，实际 %s", expr)
+	}
+}
+
+func TestWithCategory_OnlyNarrowsScope(t *testing.T) {
+	configure(t, &fakeSearcher{})
+	base, err := retriever.FromCtx(withIdentity(&auth.Identity{LoggedIn: false, AppType: auth.AppCustomer}))
+	if err != nil {
+		t.Fatalf("构造检索器失败: %v", err)
+	}
+	scoped := base.WithCategory(7)
+
+	if scoped.Filter().CategoryID != 7 {
+		t.Fatalf("分类未生效: %+v", scoped.Filter())
+	}
+	if len(scoped.Filter().KbTypes) != 1 || scoped.Filter().KbTypes[0] != "service" {
+		t.Fatalf("分类不得放宽知识库范围: %+v", scoped.Filter())
+	}
+	if base.Filter().CategoryID != 0 {
+		t.Fatal("WithCategory 不得修改原实例")
+	}
+}
+
+func TestWithCategory_ZeroIsNoop(t *testing.T) {
+	configure(t, &fakeSearcher{})
+	base, _ := retriever.FromCtx(withIdentity(&auth.Identity{LoggedIn: false}))
+	if base.WithCategory(0).Filter().CategoryID != 0 {
+		t.Fatal("category_id=0 应保持不限")
+	}
+}

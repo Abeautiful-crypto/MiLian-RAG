@@ -25,6 +25,7 @@ type Deps struct {
 	Tasks  *service.TaskService
 	Audit  *service.AuditService
 	Chat   *service.ChatService
+	Stats  *service.StatsService
 	AI     *client.AIClient
 }
 
@@ -60,6 +61,7 @@ func NewRouter(d *Deps) *gin.Engine {
 	taskGroup := api.Group("/tasks", adminWrite...)
 	taskGroup.GET("", ListTasks(d))
 	taskGroup.GET("/:id", GetTask(d))
+	taskGroup.POST("/:id/retry", RetryTask(d))
 
 	// 问答：客服端匿名、员工端需登录（由 handler 二次校验 staff）
 	chat := api.Group("/chat", middleware.OptionalAuth(d.Config.JWT.Secret))
@@ -67,6 +69,7 @@ func NewRouter(d *Deps) *gin.Engine {
 	chat.GET("/sessions", ChatSessions(d))
 	chat.GET("/sessions/:id/messages", ChatMessages(d))
 	chat.GET("/suggestions", Suggestions(d))
+	chat.GET("/categories", ChatCategories(d))
 
 	// 管理端检索测试页（仅 admin，用于证明权限过滤生效）
 	adminGroup := api.Group("/admin",
@@ -75,6 +78,7 @@ func NewRouter(d *Deps) *gin.Engine {
 	)
 	adminGroup.POST("/retrieval-test", RetrievalTest(d))
 	adminGroup.GET("/audit-logs", ListAuditLogs(d))
+	adminGroup.GET("/stats", AdminStats(d))
 
 	return r
 }

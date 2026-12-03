@@ -35,13 +35,15 @@ type KBService interface {
 func ListDocuments(d *Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		page, pageSize := pagination(c)
+		categoryID, _ := strconv.ParseUint(c.Query("category_id"), 10, 64)
 		filter := service.ListFilter{
-			KbType:   c.Query("kb_type"),
-			Status:   c.Query("status"),
-			Scope:    c.Query("scope"),
-			Keyword:  c.Query("keyword"),
-			Page:     page,
-			PageSize: pageSize,
+			KbType:     c.Query("kb_type"),
+			Status:     c.Query("status"),
+			Scope:      c.Query("scope"),
+			Keyword:    c.Query("keyword"),
+			CategoryID: categoryID,
+			Page:       page,
+			PageSize:   pageSize,
 		}
 		if filter.KbType == "" {
 			response.Fail(c, errcode.CodeBadRequest, "kb_type 必填")
