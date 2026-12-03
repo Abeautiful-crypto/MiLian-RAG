@@ -1,0 +1,31 @@
+{
+  "feature": "F0.1",
+  "title": "设计与契约冻结（需求走查 + 接口契约）",
+  "stage": "P0",
+  "type": "doc",
+  "result": "PASS",
+  "at": "2026-12-03T15:52:33+08:00",
+  "checks": [
+    {
+      "name": "S1 前置功能点",
+      "ok": true,
+      "detail": "前置全部已通过"
+    },
+    {
+      "name": "S3 专项测试",
+      "ok": true,
+      "detail": "无测试文件要求"
+    },
+    {
+      "name": "S3 交付文件",
+      "ok": true,
+      "detail": "交付文件 1 个均存在"
+    },
+    {
+      "name": "S4/S5 命令",
+      "ok": true,
+      "detail": "无命令（doc/artifact 型闸门）"
+    }
+  ],
+  "notes": ""
+}

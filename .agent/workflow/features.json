@@ -1,0 +1,1296 @@
+{
+  "project": "milian-rag",
+  "version": "1.0",
+  "plan_baseline": {
+    "weeks": 8,
+    "person_days": 40,
+    "stages": 6,
+    "wbs_tasks": 33,
+    "fr": 21,
+    "ac": 13,
+    "gates": 6
+  },
+  "entry": "AGENTS.md",
+  "rules": [
+    ".agent/general/dev-plan.md",
+    ".agent/general/feature-gate.md",
+    ".agent/general/unit-test.md"
+  ],
+  "features": [
+    {
+      "id": "F0.1",
+      "stage": 0,
+      "type": "doc",
+      "title": "设计与契约冻结（需求走查 + 接口契约）",
+      "rule_ref": "dev-plan.md §2 P0 出口②③ / 计划 6.2",
+      "wbs": [
+        "T01",
+        "T04"
+      ],
+      "fr": [
+        "FR-01 ~ FR-21"
+      ],
+      "ac": [],
+      "modules": [],
+      "test_files": [],
+      "files": [
+        "docs/api-contract.md"
+      ],
+      "requires": [],
+      "assertions": [
+        "21 条 FR 每条都能在契约里找到落点接口",
+        "16 个对外接口的方法/路径/权限列齐全",
+        "三端身份与可见范围在契约中写明"
+      ],
+      "commands": []
+    },
+    {
+      "id": "F0.2",
+      "stage": 0,
+      "type": "unit",
+      "title": "Milvus 最小写入 + 检索 Demo",
+      "rule_ref": "dev-plan.md §2 P0 出口① / 风险 R-06",
+      "wbs": [
+        "T02"
+      ],
+      "fr": [
+        "FR-03",
+        "FR-04",
+        "FR-06"
+      ],
+      "ac": [
+        "AC-03"
+      ],
+      "modules": [
+        "ai-service/app/embedding"
+      ],
+      "test_files": [
+        "ai-service/tests/test_embedding.py"
+      ],
+      "files": [
+        "ai-service/scripts/milvus_smoke.py"
+      ],
+      "requires": [
+        "F0.1"
+      ],
+      "assertions": [
+        "写入 3 条切片后可检索到自身（top1 命中）",
+        "向量维度 1024 且已归一化",
+        "collection 元数据记录 embedding_model"
+      ],
+      "commands": [
+        {
+          "name": "milvus smoke",
+          "cwd": "ai-service",
+          "cmd": ["python", "scripts/milvus_smoke.py"]
+        }
+      ]
+    },
+    {
+      "id": "F0.3",
+      "stage": 0,
+      "type": "doc",
+      "title": "库表 DDL 与索引约束",
+      "rule_ref": "dev-plan.md §2 P0 出口② / 计划 6.1",
+      "wbs": [
+        "T03"
+      ],
+      "fr": [
+        "FR-04",
+        "FR-12",
+        "FR-16"
+      ],
+      "ac": [],
+      "modules": [],
+      "test_files": [],
+      "files": [
+        "deploy/sql/schema.sql"
+      ],
+      "requires": [
+        "F0.1"
+      ],
+      "assertions": [
+        "10 张表齐全（kb_category/kb_document/kb_chunk/kb_task/sys_user/sys_dept/chat_session/chat_message/retrieval_log/audit_log）",
+        "kb_task 对 (doc_id, doc_version, status) 有唯一约束（任务幂等）",
+        "chat_message 对 (session_id, seq) 有唯一约束",
+        "scope / status 列有 CHECK 或枚举约束"
+      ],
+      "commands": [
+        {
+          "name": "schema sanity",
+          "cmd": ["python", "-c", "import re,pathlib,sys; s=pathlib.Path('deploy/sql/schema.sql').read_text(encoding='utf-8'); t=re.findall(r'CREATE TABLE[^(]*?`?(\\w+)`?\\s*\\(', s, re.I); print('tables', len(t)); sys.exit(0 if len(t) >= 10 else 1)"]
+        }
+      ]
+    },
+    {
+      "id": "F0.4",
+      "stage": 0,
+      "type": "unit",
+      "title": "Docker Compose 一键起与健康检查",
+      "rule_ref": "dev-plan.md §2 P0 出口④ / 计划 2.5",
+      "wbs": [
+        "T05"
+      ],
+      "fr": [
+        "FR-11"
+      ],
+      "ac": [
+        "AC-08"
+      ],
+      "modules": [],
+      "test_files": [],
+      "files": [
+        "deploy/docker-compose.yml",
+        "deploy/nginx.conf"
+      ],
+      "requires": [
+        "F0.3"
+      ],
+      "assertions": [
+        "7 个服务齐全（nginx/api-go/ai-service/mysql/redis/milvus/minio）",
+        "compose 配置语法合法",
+        "nginx 关闭 proxy_buffering（SSE）"
+      ],
+      "commands": [
+        {
+          "name": "compose config",
+          "cmd": ["docker", "compose", "-f", "deploy/docker-compose.yml", "config", "--quiet"]
+        }
+      ]
+    },
+    {
+      "id": "F1.1",
+      "stage": 1,
+      "type": "unit",
+      "title": "Go 骨架：路由分组、统一响应、错误码、异常恢复",
+      "rule_ref": "backend/constraints.md 铁律-13",
+      "wbs": [
+        "T06"
+      ],
+      "fr": [
+        "FR-11"
+      ],
+      "ac": [],
+      "modules": [
+        "api-go/internal/pkg",
+        "api-go/internal/handler"
+      ],
+      "test_files": [
+        "api-go/internal/pkg/response_test.go"
+      ],
+      "requires": [
+        "F0.4"
+      ],
+      "assertions": [
+        "响应固定 {code,message,data,request_id}",
+        "错误码 400/401/403/404/409/429/500 语义固定",
+        "panic 被恢复为 500 且带 request_id"
+      ],
+      "commands": [
+        {
+          "name": "gofmt",
+          "cwd": "api-go",
+          "cmd": ["gofmt", "-l", "."],
+          "expect_empty": true
+        },
+        {
+          "name": "go vet",
+          "cwd": "api-go",
+          "cmd": ["go", "vet", "./..."]
+        },
+        {
+          "name": "unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "./internal/pkg/..."]
+        }
+      ]
+    },
+    {
+      "id": "F1.2",
+      "stage": 1,
+      "type": "unit",
+      "title": "配置、日志、优雅退出、连接池",
+      "rule_ref": "backend/constraints.md §5 / tech-stack.md §2",
+      "wbs": [
+        "T07"
+      ],
+      "fr": [
+        "FR-14"
+      ],
+      "ac": [],
+      "modules": [
+        "api-go/internal/pkg"
+      ],
+      "test_files": [
+        "api-go/internal/pkg/config_test.go"
+      ],
+      "requires": [
+        "F1.1"
+      ],
+      "assertions": [
+        "环境变量可覆盖 yaml 配置",
+        "日志为结构化 JSON 且含 request_id",
+        "收到 SIGTERM 时优雅关闭（30s 超时）"
+      ],
+      "commands": [
+        {
+          "name": "unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "-run", "TestConfig|TestLogger", "./internal/pkg/..."]
+        }
+      ]
+    },
+    {
+      "id": "F1.3",
+      "stage": 1,
+      "type": "unit",
+      "title": "JWT 登录与 RBAC 中间件",
+      "rule_ref": "backend/constraints.md 铁律-13 / frontend/permission.md §3",
+      "wbs": [
+        "T08"
+      ],
+      "fr": [
+        "FR-15",
+        "FR-16"
+      ],
+      "ac": [
+        "AC-12"
+      ],
+      "modules": [
+        "api-go/internal/middleware"
+      ],
+      "test_files": [
+        "api-go/internal/middleware/auth_test.go"
+      ],
+      "requires": [
+        "F1.2"
+      ],
+      "assertions": [
+        "无 Token 返回 401 且不泄露资源信息",
+        "过期/篡改 Token 返回 401",
+        "非 admin 访问 admin 接口返回 403",
+        "登录成功返回可用 JWT 且含 user_id/role/dept_id"
+      ],
+      "commands": [
+        {
+          "name": "unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-race", "-count=1", "-run", "TestAuth|TestRBAC|TestJWT", "./internal/middleware/..."]
+        }
+      ]
+    },
+    {
+      "id": "F1.4",
+      "stage": 1,
+      "type": "unit",
+      "title": "Python 服务骨架与健康检查",
+      "rule_ref": "backend/python-service.md §1",
+      "wbs": [
+        "T09"
+      ],
+      "fr": [
+        "FR-13"
+      ],
+      "ac": [],
+      "modules": [
+        "ai-service/app/api",
+        "ai-service/app/core"
+      ],
+      "test_files": [
+        "ai-service/tests/test_health.py"
+      ],
+      "requires": [
+        "F0.4"
+      ],
+      "assertions": [
+        "/internal/healthz 返回 200 且含依赖状态",
+        "无 X-Internal-Token 的 /internal/* 返回 401",
+        "配置从环境变量加载"
+      ],
+      "commands": [
+        {
+          "name": "ruff",
+          "cwd": "ai-service",
+          "cmd": ["ruff", "check", "."]
+        },
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_health.py"]
+        }
+      ]
+    },
+    {
+      "id": "F1.5",
+      "stage": 1,
+      "type": "unit",
+      "title": "管理端框架：路由、布局、登录页",
+      "rule_ref": "frontend/code-style.md §1 / permission.md §3",
+      "wbs": [
+        "T10"
+      ],
+      "fr": [
+        "FR-15"
+      ],
+      "ac": [
+        "AC-12"
+      ],
+      "modules": [
+        "web-admin/src/router",
+        "web-admin/src/utils"
+      ],
+      "test_files": [
+        "web-admin/src/router/guard.test.ts"
+      ],
+      "requires": [
+        "F0.1"
+      ],
+      "assertions": [
+        "未登录访问受保护路由跳登录并带 redirect",
+        "登录成功写入 sessionStorage 并进入首页",
+        "左侧导航按 role 渲染"
+      ],
+      "commands": [
+        {
+          "name": "vitest",
+          "cwd": "web-admin",
+          "cmd": ["npm", "run", "test", "--", "--run"]
+        },
+        {
+          "name": "build",
+          "cwd": "web-admin",
+          "cmd": ["npm", "run", "build"]
+        }
+      ]
+    },
+    {
+      "id": "F2.1",
+      "stage": 2,
+      "type": "unit",
+      "title": "文档解析器：PDF / Word / Excel / HTML",
+      "rule_ref": "backend/python-service.md §4 / FR-01",
+      "wbs": [
+        "T11"
+      ],
+      "fr": [
+        "FR-01"
+      ],
+      "ac": [
+        "AC-01"
+      ],
+      "modules": [
+        "ai-service/app/parser"
+      ],
+      "test_files": [
+        "ai-service/tests/test_parser.py"
+      ],
+      "requires": [
+        "F1.4"
+      ],
+      "assertions": [
+        "四种格式同一签名 parse(file, mime) -> list[Block]",
+        "Block 带 order（阅读顺序）与 page",
+        "加密/损坏文件返回明确错误而非未捕获异常",
+        "解析阶段不做切片与向量化"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_parser.py"]
+        }
+      ]
+    },
+    {
+      "id": "F2.2",
+      "stage": 2,
+      "type": "unit",
+      "title": "图片 OCR 与阅读顺序回填",
+      "rule_ref": "backend/python-service.md §4 / 风险 R-03",
+      "wbs": [
+        "T12"
+      ],
+      "fr": [
+        "FR-01"
+      ],
+      "ac": [
+        "AC-01"
+      ],
+      "modules": [
+        "ai-service/app/parser"
+      ],
+      "test_files": [
+        "ai-service/tests/test_ocr.py"
+      ],
+      "requires": [
+        "F2.1"
+      ],
+      "assertions": [
+        "PDF 内图片文字进入 Block 列表",
+        "OCR 结果按 order 回填到正确位置，不追加到末尾",
+        "低置信片段标 is_image_text=True"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_ocr.py"]
+        }
+      ]
+    },
+    {
+      "id": "F2.3",
+      "stage": 2,
+      "type": "unit",
+      "title": "四策略切片器（fixed / recursive / heading / semantic）",
+      "rule_ref": "backend/python-service.md §5 / FR-02",
+      "wbs": [
+        "T13"
+      ],
+      "fr": [
+        "FR-02"
+      ],
+      "ac": [
+        "AC-02"
+      ],
+      "modules": [
+        "ai-service/app/splitter"
+      ],
+      "test_files": [
+        "ai-service/tests/test_splitter.py"
+      ],
+      "requires": [
+        "F2.1"
+      ],
+      "assertions": [
+        "四种策略参数生效（chunk/overlap/level/threshold）",
+        "heading 策略下 section_path 非空且父标题正确",
+        "seq 在 doc 内从 1 连续递增不跳号",
+        "overlap < chunk，空切片被丢弃",
+        "切片器为纯函数，不写库不做向量化"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_splitter.py"]
+        }
+      ]
+    },
+    {
+      "id": "F2.4",
+      "stage": 2,
+      "type": "unit",
+      "title": "Embedding 服务与批推理",
+      "rule_ref": "backend/python-service.md §6 / FR-03 FR-05",
+      "wbs": [
+        "T14"
+      ],
+      "fr": [
+        "FR-03",
+        "FR-05"
+      ],
+      "ac": [
+        "AC-03"
+      ],
+      "modules": [
+        "ai-service/app/embedding"
+      ],
+      "test_files": [
+        "ai-service/tests/test_embedding.py"
+      ],
+      "requires": [
+        "F1.4"
+      ],
+      "assertions": [
+        "输出维度 1024 且 L2 归一化（模长≈1）",
+        "batch=32 分批正确，不足一批也返回",
+        "入库与查询使用同一模型标识"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_embedding.py"]
+        }
+      ]
+    },
+    {
+      "id": "F2.5",
+      "stage": 2,
+      "type": "unit",
+      "title": "Milvus Collection 初始化与写入",
+      "rule_ref": "backend/tech-stack.md §3 / FR-04",
+      "wbs": [
+        "T15"
+      ],
+      "fr": [
+        "FR-04"
+      ],
+      "ac": [
+        "AC-03"
+      ],
+      "modules": [
+        "ai-service/app/pipeline"
+      ],
+      "test_files": [
+        "ai-service/tests/test_milvus.py"
+      ],
+      "requires": [
+        "F0.2",
+        "F2.4"
+      ],
+      "assertions": [
+        "三个 collection 字段一致（chunk_id/doc_id/vector/content/scope/dept_id/section_path 等）",
+        "HNSW + COSINE 索引建立成功",
+        "写入后按 chunk_id 可查回原文",
+        "元数据含 embedding_model 与 dim"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_milvus.py"]
+        }
+      ]
+    },
+    {
+      "id": "F2.6",
+      "stage": 2,
+      "type": "unit",
+      "title": "向量化任务状态机与 Celery 执行",
+      "rule_ref": "backend/constraints.md 铁律-7/8/12",
+      "wbs": [
+        "T16"
+      ],
+      "fr": [
+        "FR-12",
+        "FR-14"
+      ],
+      "ac": [
+        "AC-09",
+        "AC-10"
+      ],
+      "modules": [
+        "api-go/internal/model",
+        "api-go/internal/service",
+        "ai-service/tasks"
+      ],
+      "test_files": [
+        "api-go/internal/model/model_test.go",
+        "api-go/internal/service/task_test.go"
+      ],
+      "requires": [
+        "F2.5"
+      ],
+      "assertions": [
+        "五态迁移合法/非法均被守卫（含 已失效 不可回 已入库）",
+        "同 doc_id+version 重复提交返回已有 task_id",
+        "失败重试 3 次指数退避后置 失败 并写 error_msg",
+        "向量全部写入成功后才回写 已入库"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-race", "-count=1", "-run", "TestTransition|TestTaskIdempotent|TestRetry", "./internal/model/...", "./internal/service/..."]
+        }
+      ]
+    },
+    {
+      "id": "F2.7",
+      "stage": 2,
+      "type": "unit",
+      "title": "管理端条目 CRUD 与 scope 锁定",
+      "rule_ref": "frontend/permission.md §5 / FR-12 FR-16",
+      "wbs": [
+        "T17"
+      ],
+      "fr": [
+        "FR-12",
+        "FR-16"
+      ],
+      "ac": [
+        "AC-13"
+      ],
+      "modules": [
+        "api-go/internal/service",
+        "api-go/internal/handler"
+      ],
+      "test_files": [
+        "api-go/internal/service/kb_test.go",
+        "api-go/internal/handler/kb_handler_test.go"
+      ],
+      "requires": [
+        "F1.3",
+        "F2.6"
+      ],
+      "assertions": [
+        "service 库新增条目 scope 只能 public，越界返回 400",
+        "修改条目后状态重置为 待处理 并入队",
+        "删除条目触发向量清理并置 已失效",
+        "写操作落 audit_log"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "-run", "TestKbCreate|TestScopeLock|TestKbDelete", "./internal/service/...", "./internal/handler/..."]
+        }
+      ]
+    },
+    {
+      "id": "F2.8",
+      "stage": 2,
+      "type": "unit",
+      "title": "管理端任务页与进度轮询",
+      "rule_ref": "frontend/ui-style.md §4.3",
+      "wbs": [
+        "T18"
+      ],
+      "fr": [
+        "FR-12"
+      ],
+      "ac": [
+        "AC-09"
+      ],
+      "modules": [
+        "api-go/internal/handler",
+        "web-admin/src/features/admin"
+      ],
+      "test_files": [
+        "api-go/internal/handler/task_handler_test.go"
+      ],
+      "requires": [
+        "F2.6"
+      ],
+      "assertions": [
+        "任务列表返回 5 态与 error_msg",
+        "进度按 10/30/80/100 推进",
+        "轮询间隔 ≥2s 且同 taskId 只有一个定时器"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "-run", "TestTaskList|TestTaskProgress", "./internal/handler/..."]
+        }
+      ]
+    },
+    {
+      "id": "F3.1",
+      "stage": 3,
+      "type": "unit",
+      "title": "检索接口：召回 + 标量过滤",
+      "rule_ref": "backend/constraints.md 铁律-1/2 / FR-06 FR-17",
+      "wbs": [
+        "T19"
+      ],
+      "fr": [
+        "FR-06",
+        "FR-17"
+      ],
+      "ac": [
+        "AC-04",
+        "AC-05"
+      ],
+      "modules": [
+        "api-go/internal/retriever",
+        "ai-service/app/pipeline"
+      ],
+      "test_files": [
+        "api-go/internal/retriever/retriever_test.go",
+        "ai-service/tests/test_retrieve.py"
+      ],
+      "requires": [
+        "F2.5"
+      ],
+      "assertions": [
+        "客服身份 filter 硬编码 service+public，忽略请求参数",
+        "员工身份含 handbook+work 且 confidential 需 dept 匹配",
+        "过滤下推到 Milvus 表达式（不是查完再过滤）",
+        "recall_count 落在 [10,20]"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-race", "-count=1", "./internal/retriever/..."]
+        },
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_retrieve.py"]
+        }
+      ]
+    },
+    {
+      "id": "F3.2",
+      "stage": 3,
+      "type": "unit",
+      "title": "重排与 600ms 超时降级",
+      "rule_ref": "backend/python-service.md §7 / 风险 R-02",
+      "wbs": [
+        "T20"
+      ],
+      "fr": [
+        "FR-07"
+      ],
+      "ac": [
+        "AC-05"
+      ],
+      "modules": [
+        "ai-service/app/reranker"
+      ],
+      "test_files": [
+        "ai-service/tests/test_reranker.py"
+      ],
+      "requires": [
+        "F3.1"
+      ],
+      "assertions": [
+        "对候选打分并取 Top3，顺序稳定",
+        "超时返回召回序前 3 且 degraded=True",
+        "超时不抛错、不返回 5xx",
+        "空候选直接返回空，不调模型"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_reranker.py"]
+        }
+      ]
+    },
+    {
+      "id": "F3.3",
+      "stage": 3,
+      "type": "unit",
+      "title": "Prompt 编排与引用编号",
+      "rule_ref": "backend/python-service.md §8 / FR-08 FR-09 FR-21",
+      "wbs": [
+        "T21"
+      ],
+      "fr": [
+        "FR-08",
+        "FR-09",
+        "FR-21"
+      ],
+      "ac": [
+        "AC-06"
+      ],
+      "modules": [
+        "ai-service/app/llm"
+      ],
+      "test_files": [
+        "ai-service/tests/test_prompt.py"
+      ],
+      "requires": [
+        "F3.2"
+      ],
+      "assertions": [
+        "模板渲染含规则 + 3 段资料 + 历史 + 问题",
+        "资料按 [1][2][3] 编号，编号与 refs 一一对应",
+        "答案中越界编号被剔除并记日志",
+        "refs 为空时走固定话术且不调用 LLM"
+      ],
+      "commands": [
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_prompt.py"]
+        }
+      ]
+    },
+    {
+      "id": "F3.4",
+      "stage": 3,
+      "type": "unit",
+      "title": "LLM 流式调用与 Go 侧 SSE 透传",
+      "rule_ref": "backend/constraints.md 铁律-5 / 风险 R-05",
+      "wbs": [
+        "T22"
+      ],
+      "fr": [
+        "FR-10"
+      ],
+      "ac": [
+        "AC-07"
+      ],
+      "modules": [
+        "api-go/internal/handler",
+        "ai-service/app/llm"
+      ],
+      "test_files": [
+        "api-go/internal/handler/sse_test.go",
+        "ai-service/tests/test_llm.py"
+      ],
+      "requires": [
+        "F3.3"
+      ],
+      "assertions": [
+        "SSE 每段 Flush，逐字可观测",
+        "客户端断开触发上游 context cancel",
+        "断流保留已输出并标 interrupted",
+        "帧格式 delta/refs/DONE/error 齐全"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "-run", "TestSSE|TestStreamCancel", "./internal/handler/..."]
+        },
+        {
+          "name": "pytest",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_llm.py"]
+        }
+      ]
+    },
+    {
+      "id": "F3.5",
+      "stage": 3,
+      "type": "unit",
+      "title": "多轮会话记忆（Redis 滑动窗口）",
+      "rule_ref": "backend/constraints.md 铁律-10 / FR-10",
+      "wbs": [
+        "T23"
+      ],
+      "fr": [
+        "FR-10"
+      ],
+      "ac": [
+        "AC-07"
+      ],
+      "modules": [
+        "api-go/internal/service"
+      ],
+      "test_files": [
+        "api-go/internal/service/chat_test.go"
+      ],
+      "requires": [
+        "F3.4"
+      ],
+      "assertions": [
+        "最近 6 轮带入 Prompt，超 6 轮压缩或截断",
+        "chat_message (session_id,seq) 唯一，重复落库失败",
+        "会话按 anon_id / user_id 隔离"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-race", "-count=1", "-run", "TestHistory|TestMessageIdempotent|TestSessionIsolation", "./internal/service/..."]
+        }
+      ]
+    },
+    {
+      "id": "F3.6",
+      "stage": 3,
+      "type": "unit",
+      "title": "客服 H5：问答页、猜你想问、评价",
+      "rule_ref": "frontend/ui-style.md §2 / FR-18",
+      "wbs": [
+        "T24"
+      ],
+      "fr": [
+        "FR-18"
+      ],
+      "ac": [
+        "AC-11"
+      ],
+      "modules": [
+        "web-h5/src/features/h5"
+      ],
+      "test_files": [
+        "web-h5/src/utils/sse.test.ts"
+      ],
+      "requires": [
+        "F3.4"
+      ],
+      "assertions": [
+        "无登录即可问答，无知识库切换入口",
+        "首屏 3~4 条猜你想问",
+        "三态文案区分（未命中/无权/失败）",
+        "停止生成可用，已输出保留"
+      ],
+      "commands": [
+        {
+          "name": "vitest",
+          "cwd": "web-h5",
+          "cmd": ["npm", "run", "test", "--", "--run"]
+        }
+      ]
+    },
+    {
+      "id": "F3.7",
+      "stage": 3,
+      "type": "unit",
+      "title": "员工手册 H5：登录、分类、资料、问答",
+      "rule_ref": "frontend/permission.md §1 / FR-15 FR-19",
+      "wbs": [
+        "T25"
+      ],
+      "fr": [
+        "FR-15",
+        "FR-19"
+      ],
+      "ac": [
+        "AC-12"
+      ],
+      "modules": [
+        "web-h5/src/router",
+        "web-h5/src/features/h5"
+      ],
+      "test_files": [
+        "web-h5/src/router/guard.test.ts"
+      ],
+      "requires": [
+        "F1.3",
+        "F3.4"
+      ],
+      "assertions": [
+        "未登录访问跳登录页，不预加载内容",
+        "分类按 8 个制度分类 + 资料类型展示",
+        "confidential 条目显示本部门标签",
+        "登出清空 sessionStorage 与 store"
+      ],
+      "commands": [
+        {
+          "name": "build",
+          "cwd": "web-h5",
+          "cmd": ["npm", "run", "build"]
+        }
+      ]
+    },
+    {
+      "id": "F4.1",
+      "stage": 4,
+      "type": "unit",
+      "title": "三级权限过滤与服务端注入（核心）",
+      "rule_ref": "backend/constraints.md §3 / FR-17 FR-18 / 风险 R-04",
+      "wbs": [
+        "T26"
+      ],
+      "fr": [
+        "FR-17",
+        "FR-18"
+      ],
+      "ac": [
+        "AC-11"
+      ],
+      "modules": [
+        "api-go/internal/retriever",
+        "api-go/internal/middleware",
+        "ai-service/app/pipeline"
+      ],
+      "test_files": [
+        "api-go/internal/retriever/retriever_test.go",
+        "ai-service/tests/test_permission_filter.py"
+      ],
+      "requires": [
+        "F3.5"
+      ],
+      "assertions": [
+        "retriever.New 不导出，跨包只能 FromCtx",
+        "100 条越权问句命中内部内容 = 0",
+        "blocked_ids 写入 retrieval_log",
+        "403/无权话术不泄露标题与摘要"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-race", "-count=1", "./internal/retriever/...", "./internal/middleware/..."]
+        },
+        {
+          "name": "pytest permission",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_permission_filter.py"]
+        }
+      ]
+    },
+    {
+      "id": "F4.2",
+      "stage": 4,
+      "type": "unit",
+      "title": "管理端检索测试页（身份切换）",
+      "rule_ref": "frontend/permission.md §6",
+      "wbs": [
+        "T27"
+      ],
+      "fr": [
+        "FR-17"
+      ],
+      "ac": [
+        "AC-11"
+      ],
+      "modules": [
+        "api-go/internal/handler",
+        "web-admin/src/features/admin"
+      ],
+      "test_files": [
+        "api-go/internal/handler/retrieval_test_handler_test.go"
+      ],
+      "requires": [
+        "F4.1"
+      ],
+      "assertions": [
+        "可切换 客户(匿名) / 员工(部门) 身份",
+        "以客户身份问内部制度显示已拦截 N 条且不显示标题",
+        "预置 3 条示例问句"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "-run", "TestRetrievalTest", "./internal/handler/..."]
+        }
+      ]
+    },
+    {
+      "id": "F4.3",
+      "stage": 4,
+      "type": "unit",
+      "title": "操作审计日志与查询",
+      "rule_ref": "backend/constraints.md 铁律-11 / FR-14",
+      "wbs": [
+        "T28"
+      ],
+      "fr": [
+        "FR-14"
+      ],
+      "ac": [
+        "AC-10"
+      ],
+      "modules": [
+        "api-go/internal/service",
+        "api-go/internal/handler"
+      ],
+      "test_files": [
+        "api-go/internal/service/audit_test.go"
+      ],
+      "requires": [
+        "F1.3"
+      ],
+      "assertions": [
+        "管理端写操作必写 audit_log（who/action/target/ip）",
+        "检索必写 retrieval_log（含 blocked_ids）",
+        "审计查询仅 admin 可见"
+      ],
+      "commands": [
+        {
+          "name": "go unit",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-count=1", "-run", "TestAudit|TestRetrievalLog", "./internal/service/..."]
+        }
+      ]
+    },
+    {
+      "id": "F4.4",
+      "stage": 4,
+      "type": "stage",
+      "title": "三端联调与样式走查",
+      "rule_ref": "frontend/ui-style.md / dev-plan.md §2 P4 出口④",
+      "wbs": [
+        "T29"
+      ],
+      "fr": [
+        "FR-15",
+        "FR-18",
+        "FR-19"
+      ],
+      "ac": [
+        "AC-11",
+        "AC-12",
+        "AC-13"
+      ],
+      "modules": [
+        "web-admin/src",
+        "web-h5/src"
+      ],
+      "test_files": [
+        "web-admin/src/router/guard.test.ts",
+        "web-h5/src/router/guard.test.ts"
+      ],
+      "requires": [
+        "F4.1",
+        "F3.6",
+        "F3.7"
+      ],
+      "assertions": [
+        "三端与 390px 原型一致（走查表逐项签字）",
+        "AC-11/12/13 全部通过",
+        "三端可完整演示一条链路"
+      ],
+      "commands": [
+        {
+          "name": "admin build",
+          "cwd": "web-admin",
+          "cmd": ["npm", "run", "build"]
+        },
+        {
+          "name": "h5 build",
+          "cwd": "web-h5",
+          "cmd": ["npm", "run", "build"]
+        }
+      ]
+    },
+    {
+      "id": "F5.1",
+      "stage": 5,
+      "type": "stage",
+      "title": "单测补齐与覆盖率 ≥60%",
+      "rule_ref": "general/unit-test.md T8 / 计划 7.1",
+      "wbs": [
+        "T30"
+      ],
+      "fr": [
+        "FR-11"
+      ],
+      "ac": [
+        "AC-08"
+      ],
+      "modules": [
+        "api-go/internal",
+        "ai-service/app"
+      ],
+      "test_files": [
+        "api-go/internal/service/service_test.go",
+        "ai-service/tests/test_pipeline.py"
+      ],
+      "requires": [
+        "F4.4"
+      ],
+      "assertions": [
+        "核心模块（retriever/service/splitter/pipeline）行覆盖 ≥60%",
+        "go test -race 全绿",
+        "pytest 全绿",
+        "无被注释掉的测试"
+      ],
+      "commands": [
+        {
+          "name": "go all",
+          "cwd": "api-go",
+          "cmd": ["go", "test", "-race", "-count=1", "./..."]
+        },
+        {
+          "name": "pytest all",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q"]
+        }
+      ]
+    },
+    {
+      "id": "F5.2",
+      "stage": 5,
+      "type": "stage",
+      "title": "召回评测集（200 条）与 Recall@3",
+      "rule_ref": "acceptance.md §4 / 计划 7.3",
+      "wbs": [
+        "T31"
+      ],
+      "fr": [
+        "FR-11"
+      ],
+      "ac": [
+        "AC-08"
+      ],
+      "modules": [
+        "ai-service/app/pipeline"
+      ],
+      "test_files": [
+        "ai-service/tests/test_eval.py"
+      ],
+      "files": [
+        "ai-service/eval/eval_set.jsonl"
+      ],
+      "requires": [
+        "F5.1"
+      ],
+      "assertions": [
+        "评测集 200 条，含 query 与期望 chunk_id",
+        "Recall@3 ≥85%",
+        "Recall@20 ≥95%（否则上调 topK）"
+      ],
+      "commands": [
+        {
+          "name": "recall eval",
+          "cwd": "ai-service",
+          "cmd": ["python", "-m", "pytest", "-q", "tests/test_eval.py"]
+        }
+      ]
+    },
+    {
+      "id": "F5.3",
+      "stage": 5,
+      "type": "stage",
+      "title": "k6 压测与参数调优",
+      "rule_ref": "acceptance.md §4 / 计划 7.3",
+      "wbs": [
+        "T32"
+      ],
+      "fr": [
+        "FR-11"
+      ],
+      "ac": [
+        "AC-08"
+      ],
+      "modules": [],
+      "test_files": [],
+      "files": [
+        "deploy/k6/chat_load.js"
+      ],
+      "requires": [
+        "F5.1"
+      ],
+      "assertions": [
+        "20 并发 P95 首字 ≤3.5s",
+        "错误率 <1%",
+        "调优记录（topK/batch/并发）写入测试报告"
+      ],
+      "commands": [
+        {
+          "name": "k6",
+          "cmd": ["k6", "run", "deploy/k6/chat_load.js"]
+        }
+      ]
+    },
+    {
+      "id": "F5.4",
+      "stage": 5,
+      "type": "stage",
+      "title": "部署复演与演示脚本",
+      "rule_ref": "dev-plan.md §2 P5 出口④ / 计划 9.2 9.3",
+      "wbs": [
+        "T33"
+      ],
+      "fr": [
+        "FR-11"
+      ],
+      "ac": [
+        "AC-08"
+      ],
+      "modules": [],
+      "test_files": [],
+      "files": [
+        "docs/deploy.md",
+        "docs/demo-script.md"
+      ],
+      "requires": [
+        "F5.2"
+      ],
+      "assertions": [
+        "干净环境 docker compose up 后 10 分钟内全链路可用",
+        "8 分钟演示脚本按环节可复现",
+        "AC-01~AC-13 清单全过并留证"
+      ],
+      "commands": [
+        {
+          "name": "compose config",
+          "cmd": ["docker", "compose", "-f", "deploy/docker-compose.yml", "config", "--quiet"]
+        }
+      ]
+    }
+  ]
+}

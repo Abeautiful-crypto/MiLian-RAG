@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>米连员工手册 · 手机端原型</title>
+<style>
+  :root{--blue:#3b6cf5;--blue-dark:#2955d8;--ink:#1f2733;--muted:#8a95a5;--line:#e8eef7;--bg:#eef5ff;--ok:#0e9f6e;--warn:#d98c1a;--danger:#e05252}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#d9dee6;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+  .phone{width:390px;height:844px;margin:18px 0;background:var(--bg);border-radius:34px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(24,39,75,.22);display:flex;flex-direction:column;border:8px solid #fff}
+  .statusbar{height:32px;flex:0 0 32px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;color:#111}
+  .icons{display:flex;gap:5px;align-items:center}
+  .sig{width:16px;height:11px;background:linear-gradient(to top,#111 4px,transparent 4px) 0 100%/3px 100% no-repeat,linear-gradient(to top,#111 7px,transparent 7px) 5px 100%/3px 100% no-repeat,linear-gradient(to top,#111 10px,transparent 10px) 10px 100%/3px 100% no-repeat}
+  .wifi{width:15px;height:11px;border:2px solid #111;border-bottom:0;border-radius:50% 50% 0 0;position:relative;transform:scaleY(.8)}
+  .wifi:after{content:"";position:absolute;width:4px;height:4px;background:#111;border-radius:50%;left:3.5px;top:4px}
+  .bat{width:22px;height:11px;border:1.5px solid #111;border-radius:3px;position:relative;padding:1.5px}
+  .bat:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:#111;border-radius:0 2px 2px 0}
+  .bat i{display:block;height:100%;width:76%;background:#111;border-radius:1px}
+  .navbar{height:46px;flex:0 0 46px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative;font-size:16px;font-weight:600;border-bottom:1px solid #f1f4f9}
+  .back{position:absolute;left:16px;top:11px;width:22px;height:22px;border:none;background:none;cursor:pointer;padding:0;display:none}
+  .navbar.has-back .back{display:block}
+  .back:before{content:"";display:block;width:10px;height:10px;border-left:2px solid #263041;border-bottom:2px solid #263041;transform:rotate(45deg)}
+  .switch{position:absolute;right:14px;top:10px;font-size:11px;color:var(--blue);text-decoration:none;border:1px solid #bcd1ff;background:#f5f9ff;border-radius:14px;padding:3px 9px;display:none}
+  .scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:8px;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+  [hidden]{display:none!important}
+
+  .login{position:absolute;inset:0;background:#fff;z-index:60;display:flex;flex-direction:column;padding:0 26px;overflow-y:auto}
+  .login-top{padding:62px 0 26px;text-align:center}
+  .logo{width:62px;height:62px;border-radius:18px;background:linear-gradient(135deg,#3b6cf5,#6f96ff);color:#fff;font-size:26px;font-weight:600;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;box-shadow:0 8px 20px rgba(59,108,245,.28)}
+  .login-top h1{font-size:20px;margin:0 0 6px;letter-spacing:.3px}
+  .login-top p{font-size:12px;color:#8a95a5;margin:0}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;color:#6b7789;margin-bottom:6px}
+  .field input{width:100%;border:1px solid var(--line);background:#f8fafd;border-radius:10px;padding:12px 13px;font-size:14px;outline:none;color:var(--ink)}
+  .field input:focus{border-color:var(--blue);background:#fff}
+  .login-btn{width:100%;border:0;background:var(--blue);color:#fff;border-radius:10px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;margin-top:6px}
+  .login-btn:active{background:var(--blue-dark)}
+  .divider{display:flex;align-items:center;gap:10px;color:#b6c0cd;font-size:11px;margin:18px 0}
+  .divider:before,.divider:after{content:"";flex:1;height:1px;background:#eef2f8}
+  .wx-btn{width:100%;border:1px solid #d8e3f5;background:#fff;color:#2b3444;border-radius:10px;padding:12px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+  .wx-btn svg{width:17px;height:17px;color:#22b35e}
+  .login-tip{text-align:center;font-size:11px;color:#a8b2c0;margin-top:20px;line-height:1.7}
+  .demo-tip{position:absolute;left:26px;right:26px;bottom:16px;text-align:center;font-size:10px;color:#b6c0cd;background:#f7f9fc;border-radius:8px;padding:7px}
+
+  .idcard{margin:12px 14px;background:linear-gradient(135deg,#3b6cf5,#5f8dff);border-radius:14px;padding:14px 16px 34px;color:#fff;position:relative;overflow:hidden;box-shadow:0 6px 18px rgba(59,108,245,.25)}
+  .idcard:after{content:"";position:absolute;right:-26px;top:-34px;width:120px;height:120px;background:rgba(255,255,255,.13);border-radius:50%}
+  .idcard .who{display:flex;align-items:center;gap:10px;position:relative;z-index:2}
+  .avatar-lg{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.24);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;flex:0 0 44px}
+  .idcard .name{font-size:16px;font-weight:600;line-height:1.3}
+  .idcard .meta{font-size:11px;opacity:.88;margin-top:2px}
+  .idcard .badges{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;position:relative;z-index:2}
+  .badge{font-size:10px;background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px}
+  .badge.ok{background:#fff;color:#1b8f5f;font-weight:600}
+  .logout{position:absolute;right:14px;bottom:10px;font-size:10px;color:#fff;background:rgba(255,255,255,.18);border:0;border-radius:10px;padding:3px 9px;cursor:pointer;z-index:3}
+
+  .searchbar{margin:0 14px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(60,90,150,.05)}
+  .searchbar svg{width:16px;height:16px;color:#9aa6b6;flex:0 0 16px}
+  .searchbar input{flex:1;border:0;outline:none;font-size:13px;background:transparent;color:var(--ink)}
+  .searchbar input::placeholder{color:#a8b2c0}
+
+  .block{background:#fff;border-radius:12px;margin:12px 14px;padding:14px;box-shadow:0 3px 12px rgba(60,90,150,.06)}
+  .block-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .block-head b{font-size:14px}
+  .block-head .more{font-size:11px;color:var(--blue);cursor:pointer}
+  .block .hint{font-size:11px;color:#8a95a5;margin:0 0 10px}
+
+  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:12px 14px;background:#fff;border-radius:12px;padding:12px 6px;box-shadow:0 3px 12px rgba(60,90,150,.06)}
+  .cat{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:10px;cursor:pointer;border:0;background:none;font-size:11px;color:#3d4656;line-height:1.2}
+  .cat:active{background:#f2f6ff}
+  .cat svg{width:22px;height:22px;color:var(--blue)}
+
+  .upd{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-bottom:1px dashed #eef2f8;cursor:pointer}
+  .upd:last-child{border-bottom:0;padding-bottom:0}
+  .upd .vt{font-size:10px;color:var(--ok);background:#e7f8f1;border-radius:8px;padding:1px 6px;flex:0 0 auto;margin-top:2px;font-weight:600}
+  .upd .tt{font-size:13px;color:#2b3444}
+  .upd .dt{font-size:10px;color:#9aa6b6;margin-top:2px}
+
+  .work-item{display:flex;align-items:flex-start;gap:9px;padding:10px 0;border-bottom:1px dashed #eef2f8;cursor:pointer}
+  .work-item:last-child{border-bottom:0;padding-bottom:0}
+  .work-item .wt{font-size:10px;flex:0 0 auto;border-radius:8px;padding:1px 7px;margin-top:2px;font-weight:600;background:#eef3ff;color:var(--blue)}
+  .work-item .wt.conf{background:#fdeaea;color:var(--danger)}
+  .work-item .tt{font-size:13px;color:#2b3444;line-height:1.4}
+  .work-item .dt{font-size:10px;color:#9aa6b6;margin-top:3px}
+
+  .q{background:#f6f8fc;border-radius:8px;padding:10px 12px;font-size:13px;color:#3d4656;margin-bottom:8px;cursor:pointer;transition:.15s}
+  .q:last-child{margin-bottom:0}
+  .q:hover{background:#eef3ff;color:var(--blue)}
+
+  .doclist{padding:0 14px}
+  .doc{background:#fff;border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 3px 12px rgba(60,90,150,.06);cursor:pointer}
+  .doc h4{margin:0 0 5px;font-size:14px}
+  .doc p{margin:0;font-size:12px;color:#6b7789;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+  .doc .meta{display:flex;gap:8px;margin-top:9px;font-size:10px;color:#9aa6b6;align-items:center;flex-wrap:wrap}
+  .tag{font-size:10px;background:#f1f3f5;color:#5c6672;border-radius:8px;padding:1px 7px}
+  .tag.inner{background:#eef3ff;color:var(--blue)}
+  .tag.conf{background:#fdeaea;color:var(--danger)}
+
+  .filters{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .fbtn{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:11px;color:#5c6879;cursor:pointer}
+  .fbtn.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+
+  .chat{padding:0 14px}
+  .msg{display:flex;gap:8px;margin:12px 0;align-items:flex-start}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:82%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:3px}
+  .msg.bot .bubble{background:#fff;color:var(--ink);border-bottom-left-radius:3px;box-shadow:0 2px 9px rgba(60,90,150,.07)}
+  .avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#7b9dff,#3b6cf5);flex:0 0 26px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}
+  .src{margin-top:7px;border-top:1px dashed #dfe7f3;padding-top:6px;font-size:11px;color:var(--blue)}
+  .src summary{cursor:pointer;list-style:none}
+  .src summary::-webkit-details-marker{display:none}
+  .src summary:before{content:"▸ ";}
+  .src[open] summary:before{content:"▾ "}
+  .src div{color:#7b8799;line-height:1.55;margin-top:5px;font-size:11px}
+
+  .dock{flex:0 0 auto;background:#fff;border-top:1px solid var(--line);padding:9px 12px 13px;position:relative;z-index:5}
+  .chips{display:flex;gap:8px;margin-bottom:9px}
+  .chip{border:1px solid #e3e9f2;background:#fff;border-radius:20px;padding:4px 11px;font-size:11px;color:#5c6879;cursor:pointer}
+  .chip:active{background:#f2f6ff}
+  .inputbox{display:flex;align-items:center;background:#f4f7fb;border-radius:24px;padding:5px 6px 5px 12px}
+  .inputbox input{flex:1;border:0;background:transparent;outline:none;font-size:13px;padding:0 8px;color:var(--ink)}
+  .inputbox input::placeholder{color:#a8b2c0}
+  .send{width:34px;height:34px;border:0;border-radius:50%;background:var(--blue);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+  .send:active{background:var(--blue-dark)}
+  .send svg{width:17px;height:17px}
+
+  .tabbar{display:flex;padding-bottom:2px}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#9aa6b6;border:0;background:none;padding:4px 0;cursor:pointer}
+  .tab.on{color:var(--blue);font-weight:600}
+  .tab svg{width:20px;height:20px}
+
+  .toast{position:absolute;left:50%;top:96px;transform:translateX(-50%);background:rgba(31,39,51,.9);color:#fff;font-size:12px;padding:7px 14px;border-radius:18px;opacity:0;transition:.2s;z-index:80;pointer-events:none;white-space:nowrap}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="login" id="login">
+    <div class="login-top">
+      <div class="logo">米</div>
+      <h1>米连员工手册</h1>
+      <p>内部资料 · 仅限在职员工访问</p>
+    </div>
+    <div class="field"><label>工号 / 手机号</label><input id="acc" placeholder="请输入工号或手机号" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="field"><label>密码</label><input id="pwd" type="password" placeholder="请输入密码" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <button class="login-btn" onclick="doLogin()">登录</button>
+    <div class="divider">或</div>
+    <button class="wx-btn" onclick="doLogin(true)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3C4.9 3 2 5.7 2 9c0 1.9 1 3.6 2.6 4.7L4 16l2.6-1.3c.8.2 1.6.3 2.4.3h.6a5.5 5.5 0 0 1-.2-1.5c0-3.3 3.2-6 7.1-6 .3 0 .5 0 .8.1C16.4 4.7 13 3 9 3zm-2.5 3.2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm5 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/><path d="M22 13.5c0-2.8-2.7-5-6-5s-6 2.2-6 5 2.7 5 6 5c.7 0 1.4-.1 2-.3l2.2 1.1-.5-2c1.4-.9 2.3-2.3 2.3-3.8zm-8-1.2a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8zm4 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8z"/></svg>
+      企业微信一键登录
+    </button>
+    <p class="login-tip">忘记密码请联系人事部（分机 8021）<br>账号异常请提交 IT 服务台工单</p>
+    <div class="demo-tip">演示环境：直接点登录即可进入（默认身份：技术中心 · 陈春博）</div>
+  </div>
+
+  <div class="statusbar"><span>09:30</span><div class="icons"><i class="sig"></i><i class="wifi"></i><i class="bat"><i></i></i></div></div>
+  <div class="navbar" id="navbar">
+    <button class="back" onclick="goBack()" aria-label="返回"></button>
+    <span id="navbar-title">米连员工手册</span>
+    <a class="switch" href="assistant-prototype.html" id="switchlink">客服端 →</a>
+  </div>
+
+  <div class="scroll" id="scroll">
+    <section id="view-home">
+      <div class="idcard">
+        <div class="who">
+          <div class="avatar-lg" id="avatar-ini">陈</div>
+          <div>
+            <div class="name" id="me-name">陈春博</div>
+            <div class="meta" id="me-meta">技术中心 · 后端开发 · 工号 ML2026087</div>
+          </div>
+        </div>
+        <div class="badges">
+          <span class="badge ok">已实名认证</span>
+          <span class="badge">可查：公开 + 内部</span>
+          <span class="badge">手册 v3.2</span>
+        </div>
+        <button class="logout" onclick="doLogout()">退出登录</button>
+      </div>
+
+      <div class="searchbar" onclick="focusAsk()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="searchinput" placeholder="搜索制度、工作资料，或直接提问" onkeydown="if(event.key==='Enter')searchGo()">
+      </div>
+
+      <div class="cats" id="cats"></div>
+
+      <div class="block">
+        <div class="block-head"><b>工作资料</b><span class="more" onclick="openWork('')">全部</span></div>
+        <p class="hint">周报、项目文档、会议纪要 · 仅登录员工可查阅</p>
+        <div id="workpreview"></div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><b>制度最近更新</b><span class="more" onclick="toast('查看全部更新记录')">全部</span></div>
+        <div id="updates"></div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><b>同事都在问</b><span class="more" onclick="toast('已换一批问题')">换一批</span></div>
+        <div id="hotqs"></div>
+      </div>
+    </section>
+
+    <section id="view-cat" hidden>
+      <div style="padding:14px 14px 0" id="cathead"></div>
+      <div class="doclist" id="catlist"></div>
+    </section>
+
+    <section id="view-work" hidden>
+      <div style="padding:14px 14px 0">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <b style="font-size:15px">工作资料</b>
+          <span style="font-size:11px;color:#9aa6b6" id="workcount"></span>
+        </div>
+        <p style="margin:0 0 2px;font-size:11px;color:#8a95a5">按部门授权，跨部门资料需审批后可查</p>
+        <div class="filters" id="workfilters"></div>
+      </div>
+      <div class="doclist" id="worklist"></div>
+    </section>
+
+    <section id="view-chat" hidden>
+      <div class="chat" id="chat"></div>
+    </section>
+  </div>
+
+  <div class="dock" id="dock"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="kb-data.js"></script>
+<script>
+const SKEY='milianStaffSession';
+const CATS=[
+ {key:'公司制度',icon:'doc'},{key:'人事流程',icon:'user'},{key:'薪酬福利',icon:'coin'},{key:'假期管理',icon:'cal'},
+ {key:'IT 支持',icon:'pc'},{key:'行政服务',icon:'box'},{key:'培训发展',icon:'cap'},{key:'常见问题',icon:'ask'}
+];
+const ICONS={
+ doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+ coin:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h6M9 14h6"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+ pc:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+ box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+ cap:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/>',
+ ask:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/>'
+};
+const HOT=[['年假有几天，怎么申请？','年假'],['出差住宿标准是多少？','出差'],['上周周报写了什么？','周报'],['五险一金什么时候开始缴？','五险一金'],['转正需要走什么流程？','转正'],['工牌丢了怎么补办？','工牌']];
+const WORKTYPES=['全部','周报','月报','项目文档','会议纪要'];
+
+let view='home', busy=false, curType='', ME=null;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1700)}
+
+function getSession(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
+function doLogin(wx){
+  const acc=(wx?'ML2026087':($('acc').value.trim()||'ML2026087'));
+  const pwd=(wx?'demo':($('pwd').value.trim()||'demo'));
+  if(!pwd){toast('请输入密码');return}
+  ME={name:'陈春博',dept:'技术中心',role:'后端开发',empNo:acc,loginAt:Date.now()};
+  localStorage.setItem(SKEY,JSON.stringify(ME));
+  showApp();
+  toast('登录成功，已按「技术中心」授权');
+}
+function doLogout(){
+  localStorage.removeItem(SKEY);
+  ME=null;
+  $('login').hidden=false;
+  $('switchlink').style.display='none';
+  toast('已退出登录');
+}
+function showApp(){
+  ME=getSession();
+  if(!ME){$('login').hidden=false;return}
+  $('login').hidden=true;
+  $('switchlink').style.display='block';
+  $('me-name').textContent=ME.name;
+  $('me-meta').textContent=ME.dept+' · '+ME.role+' · 工号 '+ME.empNo;
+  $('avatar-ini').textContent=ME.name.slice(0,1);
+  renderAll();
+  setView('home');
+}
+
+function st(){return ML.load()}
+function visible(e){
+  if(e.status!=='已入库')return false;
+  if(e.scope==='public')return true;
+  if(e.scope==='staff')return true;
+  if(e.scope==='confidential')return e.dept==='all'||(ME&&e.dept===ME.dept);
+  return false;
+}
+
+function renderCats(){
+  $('cats').innerHTML=CATS.map(c=>
+    '<button class="cat" onclick="openCat(\''+c.key+'\')">'+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICONS[c.icon]+'</svg>'+esc(c.key)+'</button>').join('');
+}
+
+function renderWorkPreview(){
+  const list=st().entries.filter(e=>e.kb==='work'&&visible(e)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  $('workpreview').innerHTML=list.length?list.map(d=>
+    '<div class="work-item" onclick="askDoc(\''+d.id+'\')">'+
+    '<span class="wt'+(d.scope==='confidential'?' conf':'')+'">'+esc(d.type||'资料')+'</span>'+
+    '<div><div class="tt">'+esc(d.title)+'</div><div class="dt">'+esc(d.date)+' · '+esc(d.author||'技术中心')+'</div></div></div>').join('')
+    :'<div style="font-size:12px;color:#9aa6b6;padding:6px 0">当前部门暂无可查阅的工作资料</div>';
+}
+
+function renderUpdates(){
+  const list=st().entries.filter(e=>e.kb==='handbook'&&visible(e)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  $('updates').innerHTML=list.map(d=>
+    '<div class="upd" onclick="askDoc(\''+d.id+'\')">'+
+    '<span class="vt">'+esc(d.ver)+'</span>'+
+    '<div><div class="tt">'+esc(d.title)+'</div><div class="dt">'+esc(d.chapter)+' · '+esc(d.date)+' 更新</div></div></div>').join('');
+}
+
+function renderHot(){
+  $('hotqs').innerHTML=HOT.map(h=>'<div class="q" onclick="ask(\''+esc(h[0])+'\')">'+esc(h[0])+'</div>').join('');
+}
+
+function setView(v,title){
+  view=v;
+  $('view-home').hidden=v!=='home';
+  $('view-cat').hidden=v!=='cat';
+  $('view-work').hidden=v!=='work';
+  $('view-chat').hidden=v!=='chat';
+  $('navbar-title').textContent=title||'米连员工手册';
+  $('navbar').classList.toggle('has-back',v!=='home');
+  renderDock();
+  $('scroll').scrollTop=0;
+}
+
+function renderDock(){
+  const d=$('dock');
+  if(!ME){d.innerHTML='';return}
+  if(view==='chat'){
+    d.innerHTML='<div class="chips"><button class="chip" onclick="newChat()">＋ 新建对话</button><button class="chip" onclick="toast(\'已反馈给人事部\')">✎ 反馈答案有误</button></div>'+
+      '<div class="inputbox"><input id="input" placeholder="继续问，比如：陪产假有几天" onkeydown="if(event.key===\'Enter\')send()">'+
+      '<button class="send" onclick="send()" aria-label="发送"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4l4 8-4 8z"/></svg></button></div>';
+  }else{
+    d.innerHTML='<nav class="tabbar">'+
+      '<button class="tab '+(view==='home'?'on':'')+'" onclick="setView(\'home\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>手册</button>'+
+      '<button class="tab '+(view==='work'?'on':'')+'" onclick="openWork(\'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6l2 2h10v10H3z"/></svg>资料</button>'+
+      '<button class="tab" onclick="setView(\'chat\',\'智能问答\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3 1.2-4.2A8 8 0 1 1 21 12z"/></svg>提问</button>'+
+      '</nav>';
+  }
+}
+
+function openCat(cat){
+  const list=st().entries.filter(e=>e.kb==='handbook'&&e.cat===cat&&visible(e));
+  $('cathead').innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><b style="font-size:15px">'+esc(cat)+'</b><span style="font-size:11px;color:#9aa6b6">共 '+list.length+' 条</span></div>'+
+    '<p style="margin:0 0 6px;font-size:11px;color:#8a95a5">内部制度 · 客服端不可检索</p>';
+  $('catlist').innerHTML=list.length?list.map(d=>
+    '<div class="doc" onclick="askDoc(\''+d.id+'\')"><h4>'+esc(d.title)+'</h4><p>'+esc(d.content)+'</p>'+
+    '<div class="meta"><span class="tag">'+esc(d.ver)+'</span><span>'+esc(d.chapter)+'</span><span class="tag inner">内部可见</span><span>'+esc(d.date)+'</span></div></div>').join('')
+    :'<div style="font-size:12px;color:#9aa6b6;padding:30px 0;text-align:center">该分类下暂无可查阅条目</div>';
+  setView('cat',cat);
+}
+
+function openWork(type){
+  curType=type||'';
+  $('workfilters').innerHTML=WORKTYPES.map(t=>
+    '<button class="fbtn '+((curType===t)||(!curType&&t==='全部')?'on':'')+'" onclick="openWork(\''+(t==='全部'?'':t)+'\')">'+esc(t)+'</button>').join('');
+  const list=st().entries.filter(e=>e.kb==='work'&&visible(e)&&(!curType||e.type===curType)).sort((a,b)=>b.date.localeCompare(a.date));
+  $('workcount').textContent='共 '+list.length+' 份';
+  $('worklist').innerHTML=list.length?list.map(d=>
+    '<div class="doc" onclick="askDoc(\''+d.id+'\')"><h4>'+esc(d.title)+'</h4><p>'+esc(d.content)+'</p>'+
+    '<div class="meta"><span class="tag'+(d.scope==='confidential'?' conf':' inner')+'">'+esc(ML.scopeLabel[d.scope])+'</span>'+
+    '<span>'+esc(d.type||'资料')+'</span><span>'+esc(d.date)+'</span><span>'+esc(d.author||'')+'</span></div></div>').join('')
+    :'<div style="font-size:12px;color:#9aa6b6;padding:30px 0;text-align:center">暂无该类资料，或当前部门无权限</div>';
+  setView('work','工作资料');
+}
+
+function goBack(){ setView('home'); }
+function focusAsk(){ setView('chat','智能问答'); setTimeout(function(){var i=$('input');if(i)i.focus()},60); }
+function searchGo(){ const q=$('searchinput').value.trim(); if(!q){toast('请输入关键词或问题');return} ask(q); }
+function askDoc(id){
+  const d=st().entries.find(x=>x.id===id); if(!d)return;
+  setView('chat','智能问答'); $('chat').innerHTML='';
+  send('《'+d.title+'》是怎么规定的？');
+}
+function ask(q){ setView('chat','智能问答'); send(q); }
+
+function score(q,d){
+  const t=d.title+d.content+d.cat+d.type+d.author;
+  let s=0;
+  for(const ch of q){if(t.includes(ch))s++}
+  for(const k of d.title.split(/[，,、（）()·\s]/))if(k.length>1&&q.includes(k))s+=4;
+  return s;
+}
+
+function answer(q){
+  const all=st().entries.filter(e=>e.status==='已入库'&&(e.kb==='handbook'||e.kb==='work'));
+  const pool=all.filter(visible);
+  const blocked=all.filter(e=>!visible(e)&&score(q,e)>=4);
+  const hits=pool.map(d=>({d,s:score(q,d)})).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s).slice(0,3);
+  if(!hits.length&&blocked.length){
+    const b=blocked[0];
+    return {text:'这条资料属于「'+ML.scopeLabel[b.scope]+'」范围，仅 '+b.dept+' 可查阅，当前账号（'+ME.dept+'）没有访问权限。\n\n如需查阅，请在 OA 提交跨部门资料申请，经部门负责人审批后开放。',src:['[拒绝] '+b.title+' · 可见范围：'+ML.scopeLabel[b.scope]+'（仅 '+b.dept+'）']};
+  }
+  if(!hits.length){
+    return {text:'我在现行手册与工作资料里没有检索到足够匹配的内容。\n\n建议换一种问法，或联系人事部（分机 8021）确认。如果确认是资料缺失，可在下方反馈，人事补充后重新入库即可。',src:['[1] 检索范围：员工手册 v3.2 + 工作资料（当前身份：'+ME.dept+'，未命中）']};
+  }
+  const top=hits[0].d;
+  const label=top.kb==='work'?('工作资料 · '+(top.type||'')):('《员工手册》'+top.ver);
+  const ref=top.chapter?('《员工手册》'+top.ver+' '+top.chapter):(label+' · '+top.title);
+  return {
+    text:'根据'+ref+'：\n\n'+top.content+'\n\n如内容有更新，请以知识库最新入库版本为准。[1]',
+    src:hits.map((h,i)=>'['+(i+1)+'] '+(h.d.kb==='work'?('工作资料 · '+(h.d.type||'')+' · '):'《员工手册》'+h.d.ver+' · ')+h.d.title+'（'+ML.scopeLabel[h.d.scope]+' · '+h.d.date+' 更新）')
+  };
+}
+
+function send(preset){
+  if(busy)return;
+  const inputEl=$('input');
+  const q=(preset!==undefined?preset:(inputEl?inputEl.value:'')).trim();
+  if(!q)return;
+  busy=true;
+  if(inputEl)inputEl.value='';
+  const wrap=document.createElement('div');wrap.className='msg user';
+  wrap.innerHTML='<div class="bubble">'+esc(q)+'</div>';
+  $('chat').appendChild(wrap);scrollBottom();
+  const bot=document.createElement('div');bot.className='msg bot';
+  bot.innerHTML='<div class="avatar">✦</div><div class="bubble"><span>正在检索手册条款…</span></div>';
+  $('chat').appendChild(bot);scrollBottom();
+  setTimeout(function(){
+    const data=answer(q);
+    const b=bot.querySelector('.bubble');
+    b.innerHTML='<span class="txt"></span>';
+    const txt=b.querySelector('.txt');
+    let i=0;
+    const timer=setInterval(function(){
+      i+=2;txt.textContent=data.text.slice(0,i);scrollBottom();
+      if(i>=data.text.length){
+        clearInterval(timer);
+        const d=document.createElement('details');d.className='src';
+        d.innerHTML='<summary>查看依据（含可见范围）</summary>'+data.src.map(function(s){return '<div>'+esc(s)+'</div>'}).join('');
+        b.appendChild(d);busy=false;scrollBottom();
+      }
+    },14);
+  },520);
+}
+
+function scrollBottom(){const s=$('scroll');s.scrollTop=s.scrollHeight}
+function newChat(){$('chat').innerHTML='';const i=$('input');if(i)i.value='';busy=false;toast('已新建对话');scrollBottom();}
+
+function renderAll(){renderCats();renderWorkPreview();renderUpdates();renderHot();}
+
+if(getSession()){showApp()}else{$('login').hidden=false;}
+</script>
+</body>
+</html>

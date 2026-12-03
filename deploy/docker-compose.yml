@@ -1,0 +1,207 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: milian-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-milian_root}
+      MYSQL_DATABASE: milian_rag
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks: [milian-net]
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: milian-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [milian-net]
+
+  # 对象存储：MinIO 官方镜像已下架（见 issue-log 2026-12-03），
+  # 这里用 SeaweedFS 的 S3 网关做等价替代（Milvus 只依赖 S3 协议）。
+  # 服务名保留 minio，便于与 .agent/tech-stack.md 的"7 个服务"对齐。
+  minio:
+    image: chrislusf/seaweedfs:latest
+    container_name: milian-minio
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - minio-data:/data
+      - ./s3/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    ports:
+      - "${MINIO_PORT:-9002}:8333"
+      - "${MINIO_CONSOLE_PORT:-9003}:9333"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [milian-net]
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.14
+    container_name: milian-etcd
+    environment:
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+    command:
+      - etcd
+      - -advertise-client-urls=http://etcd:2379
+      - -listen-client-urls=http://0.0.0.0:2379
+      - --data-dir=/etcd
+    volumes:
+      - etcd-data:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [milian-net]
+
+  milvus:
+    image: milvusdb/milvus:v2.4.13
+    container_name: milian-milvus
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:8333
+      MINIO_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-milian}
+      MINIO_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-milian_minio}
+      MINIO_USE_SSL: "false"
+      MINIO_BUCKET_NAME: a-bucket
+      TZ: Asia/Shanghai
+    volumes:
+      - milvus-data:/var/lib/milvus
+    ports:
+      - "${MILVUS_PORT:-19531}:19530"
+      - "${MILVUS_HTTP_PORT:-9092}:9091"
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    networks: [milian-net]
+
+  ai-service:
+    build:
+      context: ../ai-service
+      dockerfile: Dockerfile
+    container_name: milian-ai
+    environment:
+      APP_ENV: ${APP_ENV:-docker}
+      AI_HOST: 0.0.0.0
+      AI_PORT: "8000"
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      MILVUS_URI: http://milvus:19530
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hash}
+      EMBEDDING_DIM: "1024"
+      RERANK_TIMEOUT_MS: "600"
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      MYSQL_DSN: ${DOCKER_MYSQL_DSN:-root:milian_root@tcp(mysql:3306)/milian_rag?charset=utf8mb4&parseTime=true&loc=Local}
+      REDIS_ADDR: redis:6379
+      TZ: Asia/Shanghai
+    depends_on:
+      milvus:
+        condition: service_healthy
+    ports:
+      - "${AI_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/internal/healthz', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    networks: [milian-net]
+
+  api-go:
+    build:
+      context: ../api-go
+      dockerfile: Dockerfile
+    container_name: milian-api
+    environment:
+      APP_ENV: ${APP_ENV:-docker}
+      SERVER_PORT: "8080"
+      MYSQL_DSN: ${DOCKER_MYSQL_DSN:-root:milian_root@tcp(mysql:3306)/milian_rag?charset=utf8mb4&parseTime=true&loc=Local}
+      REDIS_ADDR: redis:6379
+      AI_SERVICE_URL: http://ai-service:8000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
+      MILVUS_URI: http://milvus:19530
+      TZ: Asia/Shanghai
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/api/v1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [milian-net]
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    container_name: milian-nginx
+    depends_on:
+      api-go:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/healthz.txt"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [milian-net]
+
+volumes:
+  mysql-data:
+  redis-data:
+  minio-data:
+  etcd-data:
+  milvus-data:
+
+networks:
+  milian-net:
+    driver: bridge

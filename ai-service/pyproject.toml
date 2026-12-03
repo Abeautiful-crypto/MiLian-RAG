@@ -1,0 +1,22 @@
+[project]
+name = "milian-ai-service"
+version = "0.1.0"
+description = "米连 RAG 模型服务：解析 / 切片 / Embedding / 重排 / LLM 编排"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["data", "eval"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["."]
+markers = [
+    "slow: 需要真实模型权重或外部服务的测试",
+]

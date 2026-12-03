@@ -1,0 +1,58 @@
+# 问题沉淀 · AI 自主学习库（dev-log）
+
+> **定位（重要）**：本文件是 AI 的**自主学习经验库**，不是一次性记录。目的是让 AI **跨会话持续积累**——把每次踩过的坑、根因、解决方式沉淀下来，**下次遇到同类问题先检索本库复用经验**，而不是从零排查。
+> 每条务必打**分类标签**（如 `#权限 #检索入口 #切片 #向量库 #SSE #降级 #排期偏差`），便于检索。
+> **机制**：开发中遇到的任何 bug、竞态、设计冲突、需求歧义，**先写本条再动手修**；修完回填"解决"与"是否上升为约束"。规则见 `general/principles.md` 第 3 节。
+
+---
+
+## 预置：本项目已识别的预防性坑（开发时对照规避）
+
+| # | 坑 | 后果 | 防御（已写入对应约束） |
+|---|---|---|---|
+| **P1** | 权限过滤写在业务方法里，或某条新接口忘了加判断 | 内部资料外泄，P0 事故 | 检索器只由中间件构造、不导出无过滤实例（`backend/constraints.md` 铁律-1、`frontend/permission.md`） |
+| **P2** | 信任前端传的 `kb_type` / `scope` / `dept_id` | 客服端传 `handbook` 即可读内部制度 | 客服端硬编码 `service+public`，忽略请求参数（铁律-2） |
+| **P3** | 换 Embedding 模型后未重建索引 | 新旧向量不在同一空间，检索全面失效 | 模型版本写入 collection 元数据，换模型强制全量重建（`backend/tech-stack.md` §4） |
+| **P4** | 重排超时未降级，直接抛错 | 问答接口 500，演示中断 | 600ms 超时后按召回序取 Top3，标 `degraded=true`（铁律-6、`python-service.md`） |
+| **P5** | SSE 被 Nginx / Gin 缓冲 | 逐字输出退化成一坨，演示效果全失 | Nginx `proxy_buffering off`、Gin 每段 `Flush`（铁律-5） |
+| **P6** | 删除文档只删 MySQL，没删向量 | 已删除内容仍被召回，且引用指向空原文 | 删除/换版本必须删旧向量并置 `已失效`（铁律-9） |
+| **P7** | 切片不带 `section_path` | 引用只能显示文档名，无法定位到条款 | 切片器强制输出 `doc_id/seq/version/section_path`（`python-service.md`） |
+| **P8** | 同一文档重复提交向量化任务 | 重复向量、召回重复条目、引用编号错乱 | `doc_id+version` 唯一活跃任务，重复提交返回已有 task（铁律-8） |
+| **P9** | 流式中断后仍落库完整消息 / 重复落库 | 历史记录与实际输出不一致 | 断流时落已输出部分并标 `interrupted`；消息表 `session_id+seq` 唯一（铁律-10） |
+
+> 另外三条来自计划第八章风险表，开发时优先关注：**R-01 切片质量**（W4 抽检 50 条）、**R-04 权限写漏**（100 条越权问句进 CI）、**R-08 P2 超期**（优先"能跑通"而非"能调优"）。
+
+---
+
+## 开发问题记录（模板）
+
+### [YYYY-MM-DD] 问题简述
+- 分类标签：（如 `#权限 #检索入口 #切片 #SSE #降级 #排期偏差`）
+- 现象：
+- 复现步骤：
+- 根因：
+- 解决：
+- 是否上升为约束：是 / 否（若是，摘一句补进 `backend/constraints.md` / `backend/python-service.md` / `frontend/*.md`）
+- 关联需求：FR-XX / AC-XX / 阶段 PX
+
+---
+
+## —— 以下为实际开发中追加的问题（按时间倒序）——
+
+### [2026-12-03] F0.2 闸门 S2 必然失败：模块有声明但没有测试文件
+- 分类标签：#闸门 #清单定义 #测试
+- 现象：`feature_gate.py --feature F0.2` 在 S2 直接 FAIL："1 个模块但未声明测试文件"。
+- 复现步骤：F0.2 的 `modules=["ai-service/app/embedding"]`、`test_files=[]`，S2 规则为 `mods and not tests → FAIL`。
+- 根因：P0 的 F0.2 只写了 smoke 脚本，未把 `embedding` 模块的单测纳入清单；而 `unit-test.md` 2.2 本就要求 `ai-service/app/embedding` 必须有 `tests/test_embedding.py`。
+- 解决：补 `ai-service/tests/test_embedding.py`（维度/归一化/确定性/分批/空输入），并在 features.json 的 F0.2 `test_files` 中声明该文件。**不是降低标准，是把漏掉的必写测试补上**。
+- 是否上升为约束：否（现有 `unit-test.md` 已明确要求）。
+- 关联需求：FR-03/FR-05；AC-03；阶段 P0。
+
+### [2026-12-03] MinIO 镜像不可获取，Milvus standalone 起不来
+- 分类标签：#向量库 #环境 #降级
+- 现象：`docker compose up milvus` 失败；`docker pull minio/minio:*` 返回 `pull access denied`，`quay.io/minio/minio` 返回 401 UNAUTHORIZED。
+- 复现步骤：`docker pull minio/minio:latest` → denied；`docker pull quay.io/minio/minio:latest` → 401。
+- 根因：MinIO 官方已从 Docker Hub 下架镜像仓库，本机网络访问 quay.io 匿名拉取被拒；Milvus 2.4 standalone 强依赖 etcd + MinIO（S3）。
+- 解决：`deploy/docker-compose.yml` 的 `minio` 服务改用 **SeaweedFS S3 网关**（`chrislusf/seaweedfs`，只依赖 S3 协议），Milvus 实测 `healthy`，F0.2 在真实 Milvus 上跑通（backend=milvus、count=3、top1 3/3、embedding_model/dim 从 collection 读回）；同时 ai-service 保留 `VECTOR_BACKEND=auto|milvus|local`，Milvus 不可达时退本地索引并在 `healthz` 与检索响应中显式标 `degraded=true`。
+- 是否上升为约束：是 —— 已在 `backend/python-service.md` §12 补充"向量后端可降级但必须显式标记，禁止静默回退"。
+- 关联需求：FR-04、FR-06；AC-03/04；阶段 P0/P2。

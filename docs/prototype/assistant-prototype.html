@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>米连智能客服 · 手机端原型</title>
+<style>
+  :root{--blue:#3b6cf5;--blue-dark:#2955d8;--ink:#1f2733;--muted:#8a95a5;--line:#e8eef7;--bg:#eef5ff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#d9dee6;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+  .phone{width:390px;height:844px;margin:18px 0;background:var(--bg);border-radius:34px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(24,39,75,.22);display:flex;flex-direction:column;border:8px solid #fff}
+  .statusbar{height:32px;flex:0 0 32px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;color:#111}
+  .icons{display:flex;gap:5px;align-items:center}
+  .sig{width:16px;height:11px;background:linear-gradient(to top,#111 4px,transparent 4px) 0 100%/3px 100% no-repeat,linear-gradient(to top,#111 7px,transparent 7px) 5px 100%/3px 100% no-repeat,linear-gradient(to top,#111 10px,transparent 10px) 10px 100%/3px 100% no-repeat}
+  .wifi{width:15px;height:11px;border:2px solid #111;border-bottom:0;border-radius:50% 50% 0 0;position:relative;transform:scaleY(.8)}
+  .wifi:after{content:"";position:absolute;width:4px;height:4px;background:#111;border-radius:50%;left:3.5px;top:4px}
+  .bat{width:22px;height:11px;border:1.5px solid #111;border-radius:3px;position:relative;padding:1.5px}
+  .bat:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:#111;border-radius:0 2px 2px 0}
+  .bat i{display:block;height:100%;width:80%;background:#111;border-radius:1px}
+  .navbar{height:46px;flex:0 0 46px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative;font-size:16px;font-weight:600;border-bottom:1px solid #f1f4f9}
+  .back{position:absolute;left:16px;top:11px;width:22px;height:22px;border:none;background:none;cursor:pointer;padding:0}
+  .back:before{content:"";display:block;width:10px;height:10px;border-left:2px solid #263041;border-bottom:2px solid #263041;transform:rotate(45deg)}
+  .switch{position:absolute;right:14px;top:10px;font-size:11px;color:var(--blue);text-decoration:none;border:1px solid #bcd1ff;background:#f5f9ff;border-radius:14px;padding:3px 9px}
+  .scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:8px;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+  .hero{height:136px;background:linear-gradient(165deg,#eaf4ff 0%,#dbeaff 55%,#cfe2ff 100%);position:relative;text-align:center;padding-top:10px;overflow:hidden}
+  .hero:after{content:"";position:absolute;left:-10%;right:-10%;bottom:-54px;height:90px;background:rgba(255,255,255,.35);border-radius:50% 50% 0 0;transform:rotate(-2deg)}
+  .robot{width:116px;height:106px;margin:0 auto;position:relative;z-index:2;filter:drop-shadow(0 8px 10px rgba(70,100,180,.22))}
+  .hero h1{font-size:19px;margin:0 0 4px;position:relative;z-index:2;letter-spacing:.5px}
+  .hero p{font-size:11px;color:#8b9bb4;margin:0 56px;position:relative;z-index:2;line-height:1.5}
+  .card{background:#fff;border-radius:12px;margin:12px 14px;padding:14px;box-shadow:0 3px 12px rgba(60,90,150,.06)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .card-head b{font-size:14px}
+  .change{border:1px solid #bcd1ff;background:#f5f9ff;color:var(--blue);font-size:11px;border-radius:20px;padding:3px 10px;cursor:pointer;display:flex;align-items:center;gap:4px}
+  .q{background:#f6f8fc;border-radius:8px;padding:10px 12px;font-size:13px;color:#3d4656;margin-bottom:8px;cursor:pointer;transition:.15s}
+  .q:last-child{margin-bottom:0}
+  .q:hover{background:#eef3ff;color:var(--blue)}
+  .scope-tip{margin:0 14px;background:#fffdf5;border:1px solid #f5e3bd;border-radius:10px;padding:9px 12px;font-size:11px;color:#96702a;line-height:1.6;display:flex;gap:7px;align-items:flex-start}
+  .scope-tip svg{width:13px;height:13px;flex:0 0 13px;margin-top:2px}
+  .chat{padding:0 14px}
+  .msg{display:flex;gap:8px;margin:12px 0;align-items:flex-start}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:82%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:3px}
+  .msg.bot .bubble{background:#fff;color:var(--ink);border-bottom-left-radius:3px;box-shadow:0 2px 9px rgba(60,90,150,.07)}
+  .avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#7b9dff,#3b6cf5);flex:0 0 26px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}
+  .src{margin-top:7px;border-top:1px dashed #dfe7f3;padding-top:6px;font-size:11px;color:var(--blue)}
+  .src summary{cursor:pointer;list-style:none}
+  .src summary::-webkit-details-marker{display:none}
+  .src summary:before{content:"▸ ";}
+  .src[open] summary:before{content:"▾ "}
+  .src div{color:#7b8799;line-height:1.55;margin-top:5px;font-size:11px}
+  .dock{flex:0 0 auto;background:#fff;border-top:1px solid var(--line);padding:9px 12px 13px;position:relative;z-index:5}
+  .chips{display:flex;gap:8px;margin-bottom:9px}
+  .chip{border:1px solid #e3e9f2;background:#fff;border-radius:20px;padding:4px 11px;font-size:11px;color:#5c6879;cursor:pointer;display:flex;align-items:center;gap:4px}
+  .chip:active{background:#f2f6ff}
+  .inputbox{display:flex;align-items:center;background:#f4f7fb;border-radius:24px;padding:5px 6px 5px 12px}
+  .mic{width:18px;height:24px;flex:0 0 18px;color:#9aa6b6}
+  .inputbox input{flex:1;border:0;background:transparent;outline:none;font-size:13px;padding:0 8px;color:var(--ink)}
+  .inputbox input::placeholder{color:#a8b2c0}
+  .send{width:34px;height:34px;border:0;border-radius:50%;background:var(--blue);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+  .send:active{background:var(--blue-dark)}
+  .send svg{width:17px;height:17px}
+  .mask{position:absolute;inset:0;background:rgba(20,32,60,.35);display:none;align-items:flex-end;z-index:30}
+  .mask.on{display:flex}
+  .sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 18px 24px}
+  .sheet h3{margin:0 0 14px;font-size:15px;text-align:center}
+  .stars{display:flex;justify-content:center;gap:10px;font-size:30px;color:#d7deea;cursor:pointer;margin:6px 0 14px}
+  .stars span.on{color:#ffb52e}
+  .sheet .confirm{width:100%;border:0;background:var(--blue);color:#fff;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}
+  .toast{position:absolute;left:50%;top:96px;transform:translateX(-50%);background:rgba(31,39,51,.9);color:#fff;font-size:12px;padding:7px 14px;border-radius:18px;opacity:0;transition:.2s;z-index:40;pointer-events:none;white-space:nowrap}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>10:00</span><div class="icons"><i class="sig"></i><i class="wifi"></i><i class="bat"><i></i></i></div></div>
+  <div class="navbar"><button class="back" onclick="toast('返回上一页')" aria-label="返回"></button>米连智能客服<a class="switch" href="handbook-prototype.html">员工手册 →</a></div>
+
+  <div class="scroll" id="scroll">
+    <div class="hero">
+      <svg class="robot" viewBox="0 0 120 112" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b6bff"/><stop offset="1" stop-color="#4d5bff"/></linearGradient>
+          <linearGradient id="head" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3d55c9"/><stop offset="1" stop-color="#1f2f7d"/></linearGradient>
+          <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#bfe6ff"/><stop offset="1" stop-color="#8fc6ff"/></linearGradient>
+        </defs>
+        <ellipse cx="60" cy="105" rx="30" ry="5" fill="#9cb8e8" opacity=".25"/>
+        <line x1="60" y1="26" x2="60" y2="10" stroke="#5b6fd6" stroke-width="2.5"/>
+        <circle cx="60" cy="8" r="4" fill="#4de0ff"/>
+        <path d="M34 40 Q34 22 60 22 Q86 22 86 40 L86 62 Q86 72 76 72 L44 72 Q34 72 34 62 Z" fill="url(#head)" stroke="#7d8df0" stroke-width="1.5"/>
+        <rect x="40" y="36" width="40" height="25" rx="12" fill="url(#face)"/>
+        <ellipse cx="52" cy="48" rx="5" ry="6" fill="#26317a"/><ellipse cx="68" cy="48" rx="5" ry="6" fill="#26317a"/>
+        <circle cx="53.5" cy="46" r="1.8" fill="#8ff4ff"/><circle cx="69.5" cy="46" r="1.8" fill="#8ff4ff"/>
+        <path d="M54 57 Q60 62 66 57" stroke="#3554a8" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <rect x="25" y="52" width="10" height="16" rx="5" fill="#7b8ff0"/>
+        <path d="M28 52 Q14 30 20 24 Q25 19 29 28" stroke="#7b8ff0" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <circle cx="20" cy="25" r="6" fill="#8f6bff"/>
+        <rect x="85" y="52" width="10" height="16" rx="5" fill="#7b8ff0"/>
+        <path d="M90 52 Q104 36 99 30 Q94 26 90 33" stroke="#7b8ff0" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <circle cx="99" cy="29" r="6" fill="#8f6bff"/>
+        <path d="M42 72 L78 72 L84 94 Q60 102 36 94 Z" fill="url(#body)" stroke="#a99dff" stroke-width="1.2"/>
+        <rect x="51" y="80" width="18" height="12" rx="4" fill="#5ef0e0" opacity=".9"/>
+        <path d="M48 96 L48 103 M72 96 L72 103" stroke="#5b6fd6" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+      <h1>米连智能客服</h1>
+      <p>产品使用、会员、账号问题都可以问我</p>
+    </div>
+
+    <div class="scope-tip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+      <span>当前为公开咨询通道，只能查询对外公开的内容。公司内部制度与工作资料需登录员工手册查看。</span>
+    </div>
+
+    <div class="card" id="guessCard">
+      <div class="card-head"><b>猜你想问</b><button class="change" onclick="changeQuestions()">⟳ 换一批</button></div>
+      <div id="questions"></div>
+    </div>
+
+    <div class="chat" id="chat"></div>
+  </div>
+
+  <div class="dock">
+    <div class="chips">
+      <button class="chip" onclick="newChat()">＋ 新建对话</button>
+      <button class="chip" onclick="openRate()">☺ 评价智能小助理</button>
+    </div>
+    <div class="inputbox">
+      <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+      <input id="input" placeholder="有什么我能帮您的吗" onkeydown="if(event.key==='Enter')send()">
+      <button class="send" onclick="send()" aria-label="发送"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4l4 8-4 8z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="mask" id="mask"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="kb-data.js"></script>
+<script>
+const GROUPS=[
+ ['怎么修改绑定手机号？','会员自动续费怎么关？','充值的钱能退吗？'],
+ ['实名认证要多久？','账号被封了怎么申诉？','你们怎么保护我的隐私？'],
+ ['会员有哪些权益？','视频相亲怎么用？','苹果内购能退款吗？']
+];
+let gi=0, busy=false;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1800)}
+function renderQuestions(){$('questions').innerHTML=GROUPS[gi].map(q=>`<div class="q" onclick="ask(this.textContent)">${q}</div>`).join('')}
+function changeQuestions(){gi=(gi+1)%GROUPS.length;renderQuestions();toast('已换一批问题')}
+
+/* 客服端只允许检索 service + public，过滤条件写死在检索入口 */
+function publicPool(){
+  const st=window.ML?ML.load():{entries:[]};
+  return st.entries.filter(e=>e.kb==='service'&&e.scope==='public'&&e.status==='已入库');
+}
+function scoreOf(q,e){
+  const t=e.title+e.content+e.cat;
+  let s=0;
+  for(const ch of q){if(t.includes(ch))s++}
+  for(const k of e.title.split(/[，,、（）()·\s]/)){if(k.length>1&&q.includes(k))s+=4}
+  return s;
+}
+function findKB(q){
+  const pool=publicPool();
+  const hits=pool.map(e=>({e,s:scoreOf(q,e)})).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s).slice(0,3);
+  if(!hits.length){
+    return {
+      ans:'这个问题我在公开知识库里没有检索到对应答案。\n\n可以换个问法，或联系在线人工客服（9:00–22:00）。如果您想查询公司内部制度、流程或工作资料，请登录「米连员工手册」查看。',
+      src:['[1] 客服知识库 · 检索范围：公开内容（未命中）','[2] 权限说明：内部资料不在客服通道的检索范围内']
+    };
+  }
+  const top=hits[0].e;
+  return {
+    ans:'根据客服知识库，'+top.content+'\n\n以上内容以知识库最新版本为准。[1]',
+    src:hits.map((h,i)=>'['+(i+1)+'] 客服知识库 · '+h.e.cat+' · '+h.e.title+'（公开）')
+  };
+}
+function ask(q){$('input').value='';send(q)}
+function send(preset){
+  if(busy)return;
+  const q=(preset!==undefined?preset:$('input').value).trim();if(!q)return;
+  busy=true;
+  const wrap=document.createElement('div');wrap.className='msg user';wrap.innerHTML=`<div class="bubble">${esc(q)}</div>`;
+  $('chat').appendChild(wrap);scroll();
+  const bot=document.createElement('div');bot.className='msg bot';bot.innerHTML=`<div class="avatar">✦</div><div class="bubble"><span class="typing">正在检索资料…</span></div>`;
+  $('chat').appendChild(bot);scroll();
+  setTimeout(()=>{
+    const data=findKB(q);const b=bot.querySelector('.bubble');
+    b.innerHTML='<span class="txt"></span>';const txt=b.querySelector('.txt');
+    let i=0;const timer=setInterval(()=>{
+      i+=2;txt.textContent=data.ans.slice(0,i);scroll();
+      if(i>=data.ans.length){
+        clearInterval(timer);
+        const d=document.createElement('details');d.className='src';
+        d.innerHTML='<summary>查看回答依据（知识库检索到的资料）</summary>'+data.src.map(s=>'<div>'+esc(s)+'</div>').join('');
+        b.appendChild(d);busy=false;scroll();
+      }
+    },14);
+  },520);
+}
+function scroll(){const s=$('scroll');s.scrollTop=s.scrollHeight}
+function newChat(){$('chat').innerHTML='';$('input').value='';busy=false;toast('已新建对话');scroll()}
+function openRate(){
+  $('mask').classList.add('on');
+  $('mask').innerHTML=`<div class="sheet"><h3>评价智能小助理</h3><div class="stars" id="stars">${[1,2,3,4,5].map(n=>`<span onclick="rate(${n})">★</span>`).join('')}</div><button class="confirm" onclick="submitRate()">提交评价</button></div>`;
+}
+function rate(n){[...$('stars').children].forEach((s,i)=>s.classList.toggle('on',i<n));$('mask').dataset.rate=n}
+function submitRate(){const n=$('mask').dataset.rate;if(!n){toast('请先点星星评分');return}$('mask').classList.remove('on');toast('感谢您的 '+n+' 星评价')}
+$('mask').addEventListener('click',e=>{if(e.target===$('mask'))$('mask').classList.remove('on')});
+renderQuestions();
+</script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>米连科技 · 知识库统一管理端</title>
+<style>
+:root{--ink:#1a1f36;--muted:#697386;--line:#e5edf5;--accent:#533afd;--soft:#eeebff;--bg:#f6f9fc;--ok:#0e9f6e;--warn:#d98c1a;--danger:#e05252}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.top{height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 22px;gap:14px;position:sticky;top:0;z-index:20}
+.brand{font-weight:800;font-size:15px}.brand span{color:var(--accent)}
+.endtag{font-size:11px;background:var(--soft);color:var(--accent);border-radius:14px;padding:2px 9px}
+.top .links{margin-left:auto;display:flex;gap:8px}
+.top a{font-size:12px;color:var(--accent);text-decoration:none;border:1px solid #dcd5ff;border-radius:16px;padding:5px 12px;background:#faf9ff}
+.subbar{background:#fff;border-bottom:1px solid var(--line);padding:0 22px;display:flex;gap:4px;position:sticky;top:56px;z-index:19;overflow-x:auto}
+.kbtab{border:0;background:none;padding:11px 14px;font-size:12px;color:#5c6672;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.kbtab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+.kbtab span{font-size:10px;color:#9aa5b5;margin-left:4px;background:#f1f3f5;border-radius:8px;padding:1px 6px}
+.layout{max-width:1180px;margin:0 auto;padding:18px 20px 80px;display:grid;grid-template-columns:196px 1fr;gap:18px}
+.side{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px;height:max-content;position:sticky;top:128px}
+.side h4{font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin:7px 6px}
+.side a{display:block;padding:8px 10px;border-radius:7px;color:#3c4257;text-decoration:none;font-size:12px;margin-bottom:2px}
+.side a:hover{background:#f3f6fa}.side a.on{background:var(--soft);color:var(--accent);font-weight:700}
+.main{min-width:0}
+.hero{background:linear-gradient(120deg,#fff,#f7f5ff 70%,#eef4ff);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:14px;box-shadow:0 2px 8px rgba(50,50,93,.04)}
+.hero h1{font-size:18px;margin:0 0 4px}.hero p{margin:0;color:var(--muted);font-size:12px;line-height:1.65}
+.card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:16px 18px;margin-bottom:14px;box-shadow:0 2px 8px rgba(50,50,93,.035)}
+.card h3{margin:0 0 4px;font-size:14px}.card .hint{color:var(--muted);font-size:11px;margin:0 0 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 11px;font-size:12px}
+.btn:hover{border-color:#c7b9ff;color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:3px 9px;font-size:11px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff;outline:none;font-size:12px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+label{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;background:#fafcff;white-space:nowrap}
+.pill{display:inline-block;border-radius:20px;padding:2px 8px;font-size:11px;background:#f1f3f5;color:#5c6672;white-space:nowrap}
+.pill.ok{background:#e7f8f1;color:var(--ok)}
+.pill.warn{background:#fff3e2;color:var(--warn)}
+.pill.pub{background:#e8f0ff;color:#2b5fd9}
+.pill.staff{background:#eef7ee;color:#2f7d3a}
+.pill.conf{background:#fdeaea;color:var(--danger)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 15px}
+.kpi b{display:block;font-size:20px;color:var(--accent)}.kpi span{font-size:11px;color:var(--muted)}
+.kpi.dark b{color:var(--danger)}
+.log{font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px;margin:6px 0}
+.nextbar{background:#f7f5ff;border:1px solid #ded8ff;border-left:3px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:12px;margin:8px 0;color:#463a8a;line-height:1.6}
+.guide{position:fixed;right:20px;bottom:18px;width:330px;max-width:calc(100vw - 40px);background:#fff;border:1px solid #dcd5ff;border-radius:12px;box-shadow:0 10px 30px rgba(50,50,93,.16);padding:13px 15px;z-index:80}
+.guide .gt{font-size:10px;letter-spacing:.1em;font-weight:800;color:var(--accent)}
+.guide h4{margin:5px 0 4px;font-size:13px}.guide p{margin:0;font-size:11px;color:var(--muted);line-height:1.6}
+.toast{position:fixed;left:50%;top:110px;transform:translateX(-50%);background:rgba(31,39,51,.94);color:#fff;padding:9px 16px;border-radius:18px;font-size:12px;z-index:90;opacity:0;transition:.2s;white-space:pre-line;text-align:center;max-width:90vw}
+.toast.on{opacity:1}
+.mask{position:fixed;inset:0;background:rgba(20,30,50,.45);display:none;align-items:center;justify-content:center;z-index:100}
+.mask.on{display:flex}
+.modal{width:440px;max-width:90vw;background:#fff;border-radius:12px;padding:18px;box-shadow:0 16px 40px rgba(20,30,50,.25)}
+.modal h3{margin:0 0 10px;font-size:15px}
+.modal textarea{width:100%;height:110px;margin-bottom:12px}
+.modal .row{justify-content:flex-end;margin:0}
+.flow{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.flow div{flex:1;min-width:110px;border:1px solid var(--line);border-radius:8px;padding:8px 9px;background:#fbfcfe;font-size:11px;color:var(--muted)}
+.flow div b{display:block;color:var(--ink);font-size:12px}
+.hit{border:1px solid #bfe8d8;background:#f8fcfa;border-radius:8px;padding:9px 11px;margin-bottom:7px;font-size:12px}
+.hit.blocked{border-color:#f2c4c4;background:#fdf6f6}
+.hit .score{margin-left:auto;color:var(--ok);font-weight:700;font-size:11px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 13px;font-size:11px;color:#5c6672}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.rule{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rule div{border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:#fbfcfe}
+.rule div b{display:block;font-size:12px;margin-bottom:3px}
+.rule div span{font-size:11px;color:var(--muted);line-height:1.55;display:block}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.side{display:none}.kpis{grid-template-columns:repeat(2,1fr)}.rule{grid-template-columns:1fr}}
+</style></head><body>
+<div class="top"><div class="brand">米连科技 · <span>知识库管理</span></div><span class="endtag">统一管理端</span>
+  <div class="links"><a href="assistant-prototype.html">客服端 →</a><a href="handbook-prototype.html">员工手册端 →</a></div>
+</div>
+<div class="subbar" id="subbar"></div>
+<div class="layout"><aside class="side" id="side"></aside><div class="main" id="main"></div></div>
+<div class="guide" id="guide"></div><div class="toast" id="toast"></div><div class="mask" id="amask"></div>
+<script src="kb-data.js"></script>
+<script>
+let ST=null, kbFilter='all', page=location.hash.replace('#','')||'知识条目', role='customer';
+const MENUS=[['知识条目','新增 / 修改 / 删除'],['向量化任务','切片 → Embedding → 入库'],['检索测试','验证权限与召回'],['访问控制','三级可见范围说明'],['操作日志','谁在什么时候改了什么']];
+const KBNAME={service:'客服知识库',handbook:'员工手册',work:'工作资料'};
+
+function load(){ST=ML.load();return ST}
+function save(){ML.save(ST)}
+function reset(){ST=ML.reset();render();toast('已重置为初始知识库（三端同步）')}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3000)}
+function now(){return new Date().toLocaleTimeString('zh-CN',{hour12:false})}
+function log(text){ST.logs.unshift({t:now(),text});save()}
+function hint(text,detail){ST.lastHint={text,detail};save();toast(text+'\n'+detail);renderGuide()}
+function pill(s){return '<span class="pill '+(s==='已入库'?'ok':'warn')+'">'+esc(s)+'</span>'}
+function scopePill(sc){const m={public:'pub',staff:'staff',confidential:'conf'};return '<span class="pill '+m[sc]+'">'+ML.scopeLabel[sc]+'</span>'}
+function setPage(p){page=p;render()}
+function setKB(k){kbFilter=k;render()}
+
+function render(){
+  load();
+  const counts={all:ST.entries.length,service:0,handbook:0,work:0};
+  ST.entries.forEach(e=>counts[e.kb]++);
+  document.getElementById('subbar').innerHTML=[['all','全部'],['service','客服知识库'],['handbook','员工手册'],['work','工作资料']]
+    .map(k=>'<button class="kbtab '+(kbFilter===k[0]?'on':'')+'" onclick="setKB(\''+k[0]+'\')">'+k[1]+'<span>'+counts[k[0]]+'</span></button>').join('');
+
+  document.getElementById('side').innerHTML='<h4>知识库管理</h4>'+MENUS.map(m=>'<a href="#" class="'+(page===m[0]?'on':'')+'" onclick="setPage(\''+m[0]+'\');return false">'+m[0]+'<div style="font-size:10px;color:#9aa5b5">'+m[1]+'</div></a>').join('')+
+    '<h4>演示</h4><a href="#" onclick="reset();return false">重置知识库</a>';
+
+  const pub=ST.entries.filter(e=>e.scope==='public').length;
+  const staff=ST.entries.filter(e=>e.scope==='staff').length;
+  const conf=ST.entries.filter(e=>e.scope==='confidential').length;
+  const pending=ST.entries.filter(e=>e.status==='待向量化').length;
+
+  document.getElementById('main').innerHTML=
+    '<div class="hero"><h1>一个管理端，三个知识库，三级可见范围</h1><p>客服知识库只放客户能看的内容；员工手册与工作资料属于内部资产，客服端永远检索不到。修改任一条目后需重新向量化才会在客户端生效。</p></div>'+
+    '<div class="kpis"><div class="kpi"><b>'+pub+'</b><span>公开（客户 + 员工）</span></div><div class="kpi"><b>'+staff+'</b><span>内部（仅员工）</span></div><div class="kpi dark"><b>'+conf+'</b><span>机密（指定部门）</span></div><div class="kpi"><b>'+pending+'</b><span>待向量化</span></div></div>'+
+    ({'知识条目':entries,'向量化任务':tasks,'检索测试':test,'访问控制':rules,'操作日志':logs}[page]||entries)();
+  renderGuide();
+}
+
+function renderGuide(){
+  const el=document.getElementById('guide');
+  const pending=ST.entries.filter(e=>e.status==='待向量化').length;
+  let g;
+  if(ST.lastHint)g={t:ST.lastHint.text,d:ST.lastHint.detail};
+  else if(pending)g={t:'有待向量化的资料',d:'到「向量化任务」点「开始向量化并入库」，完成后客户端才能问到新内容。'};
+  else g={t:'知识库已同步',d:'新增内部资料请先确认可见范围；到「检索测试」用客户身份验证是否被正确拦截。'};
+  el.innerHTML='<div class="gt">下一步去哪</div><h4>'+esc(g.t)+'</h4><p>'+esc(g.d)+'</p>';
+}
+
+function filtered(){return kbFilter==='all'?ST.entries:ST.entries.filter(e=>e.kb===kbFilter)}
+
+function entries(){
+  const list=filtered();
+  const kbOpts=[['service','客服知识库'],['handbook','员工手册'],['work','工作资料']].map(k=>'<option value="'+k[0]+'">'+k[1]+'</option>').join('');
+  return '<div class="card"><h3>新增知识条目</h3><p class="hint">先选知识库和可见范围，再填内容。客服知识库只允许「公开」，内部资料请放进员工手册或工作资料。</p>'+
+    '<div class="row"><select id="nkb" onchange="syncScope()">'+kbOpts+'</select><select id="nscope" onchange="syncScope()"><option value="public">公开 · 客户可见</option><option value="staff">内部 · 仅员工</option><option value="confidential">机密 · 指定部门</option></select>'+
+    '<select id="ndept" style="display:none"><option>管理层</option><option>技术中心</option><option>人力资源</option></select>'+
+    '<input id="ncat" placeholder="分类，如 假期管理" style="width:150px"></div>'+
+    '<div class="row"><input id="ntitle" placeholder="条目标题" style="width:100%"></div>'+
+    '<div class="row"><textarea id="ncontent" placeholder="具体内容，会作为切片原文向量化入库" style="width:100%;height:70px"></textarea></div>'+
+    '<button class="btn primary" onclick="addEntry()">保存并提交向量化</button></div>'+
+    '<div class="card"><h3>知识条目列表 <span style="font-weight:400;font-size:11px;color:#8a95a5">当前显示 '+list.length+' 条</span></h3>'+
+    '<table><thead><tr><th>知识库</th><th>分类</th><th>标题</th><th>可见范围</th><th>状态</th><th>操作</th></tr></thead><tbody>'+
+    list.map(e=>'<tr><td>'+esc(KBNAME[e.kb])+'</td><td>'+esc(e.cat)+'</td><td><b>'+esc(e.title)+'</b></td><td>'+scopePill(e.scope)+(e.scope==='confidential'?'<div style="font-size:10px;color:#9aa5b5;margin-top:2px">'+esc(e.dept)+'</div>':'')+'</td><td>'+pill(e.status)+'</td><td><button class="btn sm" onclick="editEntry(\''+e.id+'\')">编辑</button> <button class="btn sm" onclick="delEntry(\''+e.id+'\')">删除</button></td></tr>').join('')+
+    '</tbody></table><div class="nextbar"><b>关键规则：</b>客服端检索时由服务端强制附加 <b>scope=public</b>，前端传参不生效。因此「内部」「机密」条目在客服端永远查不到，即使问题问得分毫不差。</div></div>';
+}
+function syncScope(){
+  const kb=document.getElementById('nkb').value;
+  const sc=document.getElementById('nscope');
+  if(kb==='service'){sc.value='public';sc.disabled=true}else{sc.disabled=false}
+  document.getElementById('ndept').style.display=(sc.value==='confidential')?'':'none';
+}
+function addEntry(){
+  const kb=document.getElementById('nkb').value,cat=document.getElementById('ncat').value.trim()||'未分类';
+  const scope=document.getElementById('nscope').value,dept=document.getElementById('ndept').value;
+  const title=document.getElementById('ntitle').value.trim(),content=document.getElementById('ncontent').value.trim();
+  if(!title||!content){toast('标题和内容不能为空');return}
+  if(kb==='service'&&scope!=='public'){toast('客服知识库只能是公开范围');return}
+  ST.entries.unshift({id:'N'+Date.now().toString().slice(-6),kb,cat,title,scope,dept:scope==='confidential'?dept:'all',chapter:'',ver:'v1',date:new Date().toISOString().slice(0,10),type:kb==='work'?'资料':'',author:'',content,status:'待向量化'});
+  log('新增「'+title+'」（'+KBNAME[kb]+' · '+ML.scopeLabel[scope]+'）');save();render();
+  hint('条目已保存，等待向量化','下一步：到「向量化任务」入库；入库后'+(scope==='public'?'客服端与员工端都可检索':'只有登录员工可检索，客服端不可见'));
+}
+function modal(html){const m=document.getElementById('amask');m.classList.add('on');m.innerHTML='<div class="modal">'+html+'</div>'}
+function closeModal(){document.getElementById('amask').classList.remove('on')}
+function editEntry(id){
+  const e=ST.entries.find(x=>x.id===id);if(!e)return;
+  modal('<h3>修改「'+esc(e.title)+'」</h3><p style="color:#697386;font-size:11px;margin:0 0 8px">'+esc(KBNAME[e.kb])+' · '+ML.scopeLabel[e.scope]+'</p><textarea id="etext">'+esc(e.content)+'</textarea><div class="row"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="saveEdit(\''+id+'\')">保存修改</button></div>');
+}
+function saveEdit(id){
+  const e=ST.entries.find(x=>x.id===id);if(!e)return;
+  const v=document.getElementById('etext').value.trim();if(!v){toast('内容不能为空');return}
+  e.content=v;e.status='待向量化';e.date=new Date().toISOString().slice(0,10);closeModal();
+  log('修改「'+e.title+'」，重置为待向量化');save();render();
+  hint('内容已修改，需要重新入库','旧向量仍指向旧内容；重新向量化后客户端才会按新内容回答。');
+}
+function delEntry(id){
+  const e=ST.entries.find(x=>x.id===id);if(!e)return;
+  modal('<h3>删除「'+esc(e.title)+'」？</h3><p style="color:#697386;font-size:11px">删除后建议重建索引，避免客户端仍命中旧向量。</p><div class="row"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="confirmDel(\''+id+'\')">确认删除</button></div>');
+}
+function confirmDel(id){
+  const e=ST.entries.find(x=>x.id===id);if(!e)return;
+  ST.entries=ST.entries.filter(x=>x.id!==id);closeModal();log('删除「'+e.title+'」');save();render();
+  hint('条目已删除','客户端仍可能命中旧向量，建议到「向量化任务」重建索引后再验证。');
+}
+
+function tasks(){
+  const list=filtered();
+  const pending=list.filter(e=>e.status==='待向量化');
+  return '<div class="card"><h3>向量化流水线</h3><p class="hint">文档解析（含图片识别）→ 文本切片 → Embedding 向量化 → 切片原文与向量写入向量数据库。</p>'+
+    '<div class="flow"><div><b>1. 文档解析</b>读取条目内容</div><div><b>2. 文本切片</b>按语义切分</div><div><b>3. Embedding</b>转成向量</div><div><b>4. 向量库</b>入库并提供召回</div></div>'+
+    '<div class="row" style="margin-top:12px"><button class="btn primary" onclick="runEmbed()" '+(pending.length?'':'disabled')+'>开始向量化并入库</button><span>待处理 '+pending.length+' 条</span></div>'+
+    (pending.length?'<div class="log">待处理：'+pending.map(e=>esc(e.title)).join('、')+'</div>':'<div class="log">没有待处理条目，向量库与知识条目一致。</div>')+'</div>'+
+    '<div class="card"><h3>已入库切片（按库分组）</h3><table><thead><tr><th>切片 ID</th><th>知识库</th><th>来源条目</th><th>可见范围</th></tr></thead><tbody>'+
+    list.filter(e=>e.status==='已入库').map((e,i)=>'<tr><td>V'+String(i+1).padStart(3,'0')+'</td><td>'+esc(KBNAME[e.kb])+'</td><td>'+esc(e.title)+'</td><td>'+scopePill(e.scope)+'</td></tr>').join('')+
+    '</tbody></table><div class="nextbar"><b>建议：</b>三个库落在不同 collection（kb_service / kb_handbook / kb_work），公共内容可再抽一个 kb_common 避免重复存储；所有 collection 必须使用同一 Embedding 模型，否则向量不可比。</div></div>';
+}
+function runEmbed(){
+  const pending=filtered().filter(e=>e.status==='待向量化');if(!pending.length)return;
+  let i=0;const btn=document.querySelector('.btn.primary');if(btn)btn.disabled=true;
+  const tick=()=>{if(i<pending.length){pending[i].status='向量化中…';i++;save();render();
+    const b2=document.querySelector('.btn.primary');if(b2)b2.disabled=true;setTimeout(tick,420)}
+  else{pending.forEach(e=>e.status='已入库');log('向量化完成：'+pending.map(e=>e.title).join('、'));save();render();hint('向量化入库完成','客户端现在可以问到最新内容；去「检索测试」用对应身份验证。')}};tick();
+}
+
+function test(){
+  return '<div class="card"><h3>检索测试</h3><p class="hint">切换身份提问，直观看到「客户查不到内部资料」的效果。</p>'+
+    '<div class="row"><div class="seg" id="seg"><button class="'+(role==='customer'?'on':'')+'" onclick="setRole(\'customer\')">以客户身份</button><button class="'+(role==='staff'?'on':'')+'" onclick="setRole(\'staff\')">以员工身份</button></div>'+
+    '<input id="tq" style="width:300px" placeholder="例如：年假怎么申请？" onkeydown="if(event.key===\'Enter\')runTest()"><button class="btn primary" onclick="runTest()">检索</button></div>'+
+    '<div id="rolehint" style="font-size:11px;color:#697386;margin:2px 0 10px">'+(role==='customer'?'当前身份：客户（未登录）· 只能检索 scope=public':'当前身份：员工（技术中心）· 可检索 public + staff，机密需部门匹配')+'</div><div id="hitbox"></div></div>';
+}
+function setRole(r){
+  role=r;
+  document.querySelectorAll('#seg button').forEach((b,i)=>b.classList.toggle('on',(r==='customer'&&i===0)||(r==='staff'&&i===1)));
+  const el=document.getElementById('rolehint');
+  if(el)el.textContent=r==='customer'?'当前身份：客户（未登录）· 只能检索 scope=public':'当前身份：员工（技术中心）· 可检索 public + staff，机密需部门匹配';
+  const hb=document.getElementById('hitbox');if(hb)hb.innerHTML='';
+}
+function runTest(){
+  const q=document.getElementById('tq').value.trim();if(!q){toast('请输入问题');return}
+  const sc=(d)=>{const t=d.title+d.content+d.cat+d.type;let s=0;for(const ch of q)if(t.includes(ch))s++;return s};
+  const all=ST.entries.filter(e=>e.status==='已入库');
+  let pool, blockeds=[];
+  if(role==='customer'){
+    pool=all.filter(e=>e.kb==='service'&&e.scope==='public');
+    blockeds=all.filter(e=>!(e.kb==='service'&&e.scope==='public')&&sc(e)>=4);
+  }else{
+    pool=all.filter(e=>e.scope!=='confidential'||e.dept==='技术中心');
+    blockeds=all.filter(e=>e.scope==='confidential'&&e.dept!=='技术中心'&&sc(e)>=4);
+  }
+  const hits=pool.map(e=>({e,s:sc(e)})).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s).slice(0,3);
+  let html='';
+  if(hits.length){
+    html+=hits.map((h,i)=>'<div class="hit"><div style="display:flex"><b>#'+(i+1)+' '+esc(h.e.title)+'</b><span class="score">命中 '+h.s+'</span></div><div style="margin-top:3px;color:#3c4257">'+esc(h.e.content.slice(0,80))+'…</div><div style="margin-top:4px;font-size:11px;color:#697386">'+esc(KBNAME[h.e.kb])+' · '+ML.scopeLabel[h.e.scope]+'</div></div>').join('');
+  }
+  if(blockeds.length){
+    html+='<div style="font-size:11px;color:#e05252;margin:10px 0 6px">以下 '+blockeds.length+' 条内容相关但被权限拦截：</div>'+
+      blockeds.slice(0,3).map(b=>'<div class="hit blocked"><b>'+esc(b.title)+'</b><div style="margin-top:3px;font-size:11px;color:#a33">'+esc(KBNAME[b.kb])+' · '+ML.scopeLabel[b.scope]+(b.scope==='confidential'?'（仅 '+esc(b.dept)+'）':'')+' · 当前身份无权访问</div></div>').join('');
+  }
+  if(!hits.length&&!blockeds.length)html='<div class="log">没有命中任何内容。检查条目是否已入库，或换一种问法。</div>';
+  document.getElementById('hitbox').innerHTML=html;
+  hint(hits.length?'检索到 '+hits.length+' 条':'未命中可访问内容',role==='customer'?'内部资料已被权限过滤，这正是「不把公司内部资料展示给客户」的实现方式。':'员工身份可检索内部资料，机密级仍需部门匹配。');
+}
+
+function rules(){
+  return '<div class="card"><h3>三级可见范围</h3><p class="hint">同一条检索链路，靠一个 scope 字段区分谁能看。</p>'+
+    '<div class="rule">'+
+    '<div><b><span class="dot" style="background:#2b5fd9"></span>公开 public</b><span>客户与员工都可检索。只放产品说明、会员规则、售后政策这类可以对外讲的内容。</span></div>'+
+    '<div><b><span class="dot" style="background:#2f7d3a"></span>内部 staff</b><span>仅登录员工可检索。员工手册、周报、项目文档、会议纪要都属于这一层。</span></div>'+
+    '<div><b><span class="dot" style="background:#e05252"></span>机密 confidential</b><span>仅指定部门可检索。经营数据、薪酬方案、预算等，跨部门需审批。</span></div>'+
+    '</div>'+
+    '<div class="nextbar" style="margin-top:12px"><b>落地要点：</b>过滤条件必须由服务端根据登录态注入，不能接受前端传参。用户能改的东西，就不能当权限用。</div></div>'+
+    '<div class="card"><h3>请求链路</h3><table><thead><tr><th>调用方</th><th>服务端注入的过滤条件</th><th>结果</th></tr></thead><tbody>'+
+    '<tr><td>客服端（未登录）</td><td>kb = service AND scope = public</td><td>只能看到公开的客服内容</td></tr>'+
+    '<tr><td>员工手册端（已登录）</td><td>kb IN (handbook, work) AND (scope IN (public, staff) OR (scope = confidential AND dept = 本人部门))</td><td>制度、工作资料、本部门机密</td></tr>'+
+    '</tbody></table></div>'+
+    '<div class="card"><h3>为什么 collection 和 scope 要并存</h3><p class="hint" style="margin:0;line-height:1.7">collection 负责物理隔离：客服库和手册库分开建，检索时互不干扰召回质量。scope 负责库内细粒度控制：同属员工手册，薪资类制度仍可再收紧到指定部门。只靠 metadata 过滤，一旦条件写错就会串数据，风险比物理隔离更高。</p></div>';
+}
+function logs(){
+  return '<div class="card"><h3>操作日志</h3><table><thead><tr><th>时间</th><th>操作内容</th></tr></thead><tbody>'+
+    (ST.logs.length?ST.logs.map(l=>'<tr><td>'+l.t+'</td><td>'+esc(l.text)+'</td></tr>').join(''):'<tr><td colspan="2" class="muted">暂无记录</td></tr>')+'</tbody></table></div>';
+}
+
+document.getElementById('amask').addEventListener('click',e=>{if(e.target===document.getElementById('amask'))closeModal()});
+render();
+</script></body></html>
