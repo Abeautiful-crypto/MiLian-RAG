@@ -117,6 +117,17 @@ func FromCtx(ctx context.Context) (*Retriever, error) {
 5. 状态迁移过 `Transition` 了吗？任务幂等靠唯一索引了吗？删条目清向量了吗？
 6. `audit_log` 与 `retrieval_log`（含 `blocked_ids`）写了吗？
 
+## §转人工（人工客服）铁律（2026-12-03 增补，P6）
+
+1. **状态机是唯一裁判**：`bot → agent_waiting → agent_chatting → bot | closed`，其余迁移一律 409。状态只能经 `handoff.Transition` 修改，禁止 handler 直接改 `chat_session.status`。
+2. **机器人优先不可改写**：坐席结束的是"当轮"（`agent_chatting → bot`），不是"永久转人工"。用户下一次提问必须先走机器人检索；只有再次未命中才回到 `agent_waiting`。
+3. **人工期间机器人停答**：`agent_chatting` 状态下 `/chat/stream` 不得调用 LLM、不得生成引用，只把用户消息落库并推送给坐席；否则会出现"人机同时抢答"。
+4. **转人工幂等**：同一会话重复触发返回既有排队号（同 `chat_assign` 记录），不允许产生两条 in-flight 分配。
+5. **上下文最小化**：转人工携带最近 6 轮对话 + 引用摘要；被拦截内容只带条数（`blocked_count`），**不带标题与原文**。
+6. **坐席越权 = 404**：非本人接入的会话，读取与回复一律 403/404，且响应体不泄露会话是否存在。
+7. **结束必须留痕**：`agent_chatting → closed` 必须写小结与标注（已解决 / 知识空白），并落 `audit_log`。
+8. **排队兜底**：等待 >3 分钟升级主管并向用户推送排位提醒；单坐席接待上限默认 5，超限不再分配。
+
 ## §UI 界面入口必须有真实行为（2026-12-03 增补）
 
 走查发现「概览卡片恒为 -」「分类点进去是普通问答」「失败任务没有重试」等问题后追加：
