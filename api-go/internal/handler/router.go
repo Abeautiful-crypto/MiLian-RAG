@@ -16,17 +16,18 @@ import (
 
 // Deps 是 handler 依赖集合（显式注入，便于测试替换）。
 type Deps struct {
-	Config *config.Config
-	Log    *zap.Logger
-	DB     *gorm.DB
-	Redis  *redis.Client
-	Auth   *service.AuthService
-	KB     KBService
-	Tasks  *service.TaskService
-	Audit  *service.AuditService
-	Chat   *service.ChatService
-	Stats  *service.StatsService
-	AI     *client.AIClient
+	Config  *config.Config
+	Log     *zap.Logger
+	DB      *gorm.DB
+	Redis   *redis.Client
+	Auth    *service.AuthService
+	KB      KBService
+	Tasks   *service.TaskService
+	Audit   *service.AuditService
+	Chat    *service.ChatService
+	Stats   *service.StatsService
+	Handoff *service.HandoffService
+	AI      *client.AIClient
 }
 
 // NewRouter 组装中间件与路由。

@@ -118,14 +118,29 @@ func ChatStream(d *Deps) gin.HandlerFunc {
 			"filter_expr":       result.FilterExpr,
 			"visible_top_score": result.VisibleTopScore,
 			"blocked_top_score": result.BlockedTopScore,
+			"session_status":    result.SessionStatus,
+			"handoff":           result.Handoff,
 		})
 
 		answer := ""
 		status := model.MessageOK
 
 		if result.Stream == nil {
-			answer = noAnswerText
-			writeSSE(c, gin.H{"type": "delta", "delta": noAnswerText})
+			switch {
+			case result.Handoff != nil:
+				answer = handoffText(result.Handoff)
+				writeSSE(c, gin.H{"type": "delta", "delta": answer})
+				writeSSE(c, gin.H{"type": "handoff", "handoff": result.Handoff})
+			case result.SessionStatus == model.SessionChatting:
+				answer = "人工客服已接入，正在为您处理，请稍候…"
+				writeSSE(c, gin.H{"type": "delta", "delta": answer})
+			case result.SessionStatus == model.SessionWaiting:
+				answer = "正在为您转接人工客服，请稍候…"
+				writeSSE(c, gin.H{"type": "delta", "delta": answer})
+			default:
+				answer = noAnswerText
+				writeSSE(c, gin.H{"type": "delta", "delta": noAnswerText})
+			}
 		} else {
 			answer, status = relayStream(ctx, c, result.Stream, d)
 		}
@@ -146,6 +161,15 @@ func ChatStream(d *Deps) gin.HandlerFunc {
 			d.Log.Warn("finalize message failed", zap.Error(err))
 		}
 	}
+}
+
+// handoffText 生成用户可见的转人工提示（含排位）。
+func handoffText(ticket *service.HandoffTicket) string {
+	position := ticket.QueuePosition
+	if position <= 0 {
+		position = 1
+	}
+	return fmt.Sprintf("这个问题我先帮您转给人工客服，当前排在第 %d 位，接入后会在这里回复您，不用重复描述～", position)
 }
 
 // relayStream 透传上游 delta 帧并累计已输出内容。

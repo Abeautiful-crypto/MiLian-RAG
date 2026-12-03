@@ -34,6 +34,7 @@ func (r *ChatRepo) EnsureSession(ctx context.Context, sessionKey, appType, title
 		UserID:     userID,
 		AnonID:     anonID,
 		Title:      truncateRunes(title, 60),
+		Status:     model.SessionBot, // ENUM 不接受空串：新会话默认机器人服务
 	}
 	if err := r.db.WithContext(ctx).Create(&session).Error; err != nil {
 		return nil, err

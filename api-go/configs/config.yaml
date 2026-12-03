@@ -39,3 +39,5 @@ retrieval:
   rerank_timeout_ms: 600
   score_threshold: 0.0
   history_rounds: 6
+  # 低于该相关度视为机器人"答不上来"，自动转人工（实测相关≈0.16~0.28，无关≈0.04~0.06）
+  handoff_threshold: 0.10

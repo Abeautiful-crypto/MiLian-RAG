@@ -78,6 +78,8 @@ type RetrievalConfig struct {
 	RerankTimeoutMS int     `mapstructure:"rerank_timeout_ms"`
 	ScoreThreshold  float64 `mapstructure:"score_threshold"`
 	HistoryRounds   int     `mapstructure:"history_rounds"`
+	// HandoffThreshold 低于该相关度视为"机器人答不上来"，自动转人工（默认 0.20）
+	HandoffThreshold float64 `mapstructure:"handoff_threshold"`
 }
 
 // Load 读取配置文件（可为空/不存在）并用环境变量覆盖。

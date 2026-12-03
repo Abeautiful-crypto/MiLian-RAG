@@ -99,8 +99,16 @@ type AskResult struct {
 	LatencyMS       int
 	VisibleTopScore float64
 	BlockedTopScore float64
+	SessionStatus   string
+	Handoff         *HandoffTicket
 	Stream          io.ReadCloser
 	History         []map[string]string
+}
+
+// HandoffController 是 ChatService 依赖的转人工能力（可为 nil，表示未启用）。
+type HandoffController interface {
+	Status(ctx context.Context, sessionID uint64) (string, error)
+	Request(ctx context.Context, sessionID uint64, reason string, priority int8) (*HandoffTicket, error)
 }
 
 // ChatService 编排检索 → 重排 → 生成。
@@ -109,6 +117,13 @@ type ChatService struct {
 	repo      ChatRepository
 	cfg       config.RetrievalConfig
 	log       *zap.Logger
+	handoff   HandoffController
+}
+
+// WithHandoff 注入转人工能力（未注入时退化为纯机器人）。
+func (s *ChatService) WithHandoff(controller HandoffController) *ChatService {
+	s.handoff = controller
+	return s
 }
 
 // NewChatService 构造。
@@ -147,6 +162,27 @@ func (s *ChatService) Ask(ctx context.Context, rc *retriever.Retriever, req AskR
 
 	history := s.loadHistory(ctx, sessionKey)
 	start := time.Now()
+
+	// 人工服务中 / 排队中：机器人停答（FR-23），消息只落库等坐席处理
+	sessionStatus := model.SessionBot
+	if s.handoff != nil {
+		if status, err := s.handoff.Status(ctx, session.ID); err == nil && status != "" {
+			sessionStatus = status
+		}
+	}
+	if sessionStatus == model.SessionChatting || sessionStatus == model.SessionWaiting {
+		if _, err := s.repo.AppendMessage(ctx, session.ID, model.RoleUser, question, "[]", model.MessageOK, false); err != nil {
+			s.log.Warn("append user message failed", zap.Error(err))
+		}
+		return &AskResult{
+			SessionID:     session.ID,
+			SessionKey:    sessionKey,
+			SessionStatus: sessionStatus,
+			History:       history,
+			LatencyMS:     int(time.Since(start).Milliseconds()),
+		}, nil
+	}
+
 	searcher := rc
 	if req.CategoryID > 0 {
 		searcher = rc.WithCategory(req.CategoryID)
@@ -166,6 +202,7 @@ func (s *ChatService) Ask(ctx context.Context, rc *retriever.Retriever, req AskR
 		History:         history,
 		VisibleTopScore: recall.VisibleTopScore,
 		BlockedTopScore: recall.BlockedTopScore,
+		SessionStatus:   sessionStatus,
 	}
 
 	if recall.RecallCount > 0 {
@@ -173,6 +210,17 @@ func (s *ChatService) Ask(ctx context.Context, rc *retriever.Retriever, req AskR
 		result.Degraded = result.Degraded || degraded
 		result.Refs = s.buildRefs(ctx, reranked)
 		result.RerankCount = len(result.Refs)
+	}
+
+	// 机器人答不上来 → 自动转人工（FR-22），并返回排位
+	if s.handoff != nil && s.isUnresolved(recall) {
+		ticket, err := s.handoff.Request(ctx, session.ID, model.HandoffUnresolved, 1)
+		if err != nil {
+			s.log.Warn("handoff request failed", zap.Error(err), zap.Uint64("session_id", session.ID))
+		} else {
+			result.Handoff = ticket
+			result.SessionStatus = model.SessionWaiting
+		}
 	}
 
 	// 用户消息先落库（失败不阻断问答，但要记录）
@@ -183,6 +231,11 @@ func (s *ChatService) Ask(ctx context.Context, rc *retriever.Retriever, req AskR
 	latency := int(time.Since(start).Milliseconds())
 	result.LatencyMS = latency
 	s.saveRetrieval(ctx, req, sessionKey, question, recall, result, latency)
+
+	// 已转人工：不生成机器人答案（避免"人机同时抢答"）
+	if result.Handoff != nil {
+		return result, nil
+	}
 
 	if len(result.Refs) > 0 && s.generator != nil {
 		stream, err := s.generator.Generate(ctx, GenerateRequest{
@@ -247,6 +300,19 @@ func (s *ChatService) Messages(ctx context.Context, sessionKey string, id *auth.
 		return nil, ErrSessionDenied
 	}
 	return s.repo.ListMessages(ctx, sessionKey)
+}
+
+// isUnresolved 判断本轮机器人是否"答不上来"：无召回，或可见/被拦截候选相关度都低于阈值。
+func (s *ChatService) isUnresolved(recall *retriever.Result) bool {
+	if recall.RecallCount == 0 {
+		return true
+	}
+	// 阈值实测：相关问句 visible≈0.16~0.28，无关≈0.04~0.06，取 0.10 作分界
+	threshold := s.cfg.HandoffThreshold
+	if threshold <= 0 {
+		threshold = 0.10
+	}
+	return recall.VisibleTopScore < threshold && recall.BlockedTopScore < threshold
 }
 
 func (s *ChatService) topK() int {

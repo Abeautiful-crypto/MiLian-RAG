@@ -104,10 +104,14 @@ func (g *capturingGenerator) Generate(_ context.Context, req dto.GenerateRequest
 type chatSearcher struct{}
 
 func (chatSearcher) Retrieve(context.Context, client.RetrieveRequest) (*client.RetrieveResult, error) {
-	return &client.RetrieveResult{Items: []dto.RetrieveItem{{
-		ChunkID: "1_1", DocID: "1", Content: "年假五天", Score: 0.9,
-		Metadata: map[string]any{"kb_type": "handbook", "scope": "staff", "section_path": "假期"},
-	}}}, nil
+	return &client.RetrieveResult{
+		Items: []dto.RetrieveItem{{
+			ChunkID: "1_1", DocID: "1", Content: "年假五天", Score: 0.9,
+			Metadata: map[string]any{"kb_type": "handbook", "scope": "staff", "section_path": "假期"},
+		}},
+		// 真实 Python 会返回分数；桩必须给出高于阈值的值，否则会被判定"未命中"
+		VisibleTopScore: 0.9,
+	}, nil
 }
 
 func newChatServiceForTest(t *testing.T) (*service.ChatService, *chatFakeRepo, *capturingGenerator) {

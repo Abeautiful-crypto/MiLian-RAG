@@ -141,14 +141,36 @@ CREATE TABLE IF NOT EXISTS `chat_session` (
   `user_id`     BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `anon_id`     VARCHAR(64) NOT NULL DEFAULT '',
   `title`       VARCHAR(128) NOT NULL DEFAULT '',
+  -- 转人工状态机：bot → agent_waiting → agent_chatting → bot | closed
+  `status`      ENUM('bot','agent_waiting','agent_chatting','closed') NOT NULL DEFAULT 'bot',
+  `seat_id`     BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '接入坐席，0 表示未分配',
   `created_at`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_session_key` (`session_key`),
   KEY `idx_session_user` (`user_id`),
   KEY `idx_session_anon` (`anon_id`),
+  KEY `idx_session_status` (`status`),
   CONSTRAINT `ck_session_app` CHECK (`app_type` IN ('customer','staff'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话（按身份隔离）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话（按身份隔离 + 转人工状态）';
+
+-- 7.1 转人工排队与分配 ----------------------------------------
+CREATE TABLE IF NOT EXISTS `chat_assign` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `session_id`  BIGINT UNSIGNED NOT NULL,
+  `seat_id`     BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '接入坐席，0 表示排队中',
+  `status`      ENUM('waiting','assigned','closed') NOT NULL DEFAULT 'waiting',
+  `reason`      VARCHAR(64) NOT NULL DEFAULT '' COMMENT 'unresolved / user_request / timeout',
+  `priority`    TINYINT NOT NULL DEFAULT 1 COMMENT '2=高 1=中 0=低',
+  `summary`     VARCHAR(512) NOT NULL DEFAULT '' COMMENT '坐席结束时的小结',
+  `resolution`  VARCHAR(32) NOT NULL DEFAULT '' COMMENT 'resolved / partial / escalated / knowledge_gap',
+  `queued_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `assigned_at` DATETIME NULL,
+  `closed_at`   DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_assign_session` (`session_id`),
+  KEY `idx_assign_status` (`status`, `priority`, `queued_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='转人工排队与分配';
 
 -- 8. 消息（幂等：(session_id, seq) 唯一） ----------------------
 CREATE TABLE IF NOT EXISTS `chat_message` (

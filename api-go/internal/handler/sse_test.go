@@ -16,10 +16,22 @@ import (
 	"github.com/milian/rag/api-go/internal/client"
 	"github.com/milian/rag/api-go/internal/handler"
 	"github.com/milian/rag/api-go/internal/model"
+	"github.com/milian/rag/api-go/internal/pkg/auth"
 	"github.com/milian/rag/api-go/internal/pkg/config"
+	"github.com/milian/rag/api-go/internal/pkg/jwtx"
 	"github.com/milian/rag/api-go/internal/retriever"
 	"github.com/milian/rag/api-go/internal/service"
 )
+
+// customerAuth 返回客户账号的 Bearer（客服端自 F6.1 起必须登录）。
+func customerAuth(t *testing.T) string {
+	t.Helper()
+	token, err := jwtx.Sign("test-secret", jwtx.Claims{UserID: 9, UserName: "回归客户", Role: auth.RoleCustomer}, time.Hour)
+	if err != nil {
+		t.Fatalf("签发 token 失败: %v", err)
+	}
+	return "Bearer " + token
+}
 
 type sseSearcher struct {
 	items []client.RetrieveItem
@@ -139,6 +151,7 @@ func TestSSE_EmitsRefsDeltaAndDone(t *testing.T) {
 	body := `{"app_type":"customer","question":"年假几天","session_id":"s1"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", customerAuth(t))
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
@@ -179,6 +192,7 @@ func TestStreamCancel_MarksInterruptedAndKeepsOutput(t *testing.T) {
 	body := `{"app_type":"customer","question":"年假几天","session_id":"s1"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", strings.NewReader(body)).WithContext(ctx)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", customerAuth(t))
 
 	done := make(chan struct{})
 	go func() {
@@ -211,6 +225,7 @@ func TestSSE_NoRefsUsesFixedPhraseWithoutLLM(t *testing.T) {
 	body := `{"app_type":"customer","question":"年假几天"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", customerAuth(t))
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
