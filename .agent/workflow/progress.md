@@ -142,3 +142,9 @@
 - 验证：`verify_handoff.py` PASS、`smoke_e2e.py` PASS、注册落 `sys_customer` 且 id=100001、4 账号 `123456` 登录成功、客服中心账号可进 `/agent/*` 而普通员工/客户 403、Go 全量单测 + H5 28 项单测 + 两端构建通过。
 - 闸门：38/38 保持全绿（F6.6 回归复跑 PASS）。
 - 入口：`/service/login`（客服中心）、`/staff/login`（员工手册）、`/login`（客户问答）、`/admin/`（管理端）。
+
+## 用户走查 5（2026-12-04）
+
+- 交付：管理端客服工作台下线（F6.4 落点改 H5 /service）、显式转人工意图识别、客服中心提示区改为轻量 toast。
+- 验证：`verify_handoff.py` PASS、`smoke_e2e.py` PASS、`verify_explicit_handoff.py` PASS、Go 全量单测 + 两端测试与构建、F6.4/F6.6 闸门 PASS，38/38 保持全绿。
+- 入口不变：`/service`（客服中心）、`/staff`（员工手册）、`/login`（客户问答）、`/admin/`（管理端，已无客服工作台）。

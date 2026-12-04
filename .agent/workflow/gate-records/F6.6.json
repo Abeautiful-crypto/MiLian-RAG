@@ -4,7 +4,7 @@
   "stage": "P6",
   "type": "stage",
   "result": "PASS",
-  "at": "2026-12-04T09:40:22+08:00",
+  "at": "2026-12-04T10:06:00+08:00",
   "checks": [
     {
       "name": "S1 前置功能点",
@@ -53,8 +53,8 @@
     {
       "name": "S6/S7 覆盖率与AC",
       "ok": true,
-      "detail": "v1.6 回归：统一密码123456、账号分表（sys_user/sys_staff/sys_customer）、客服中心独立页；verify_handoff PASS、smoke_e2e PASS、注册落 sys_customer id=100001、四账号登录成功、客服中心账号可进 /agent/* 而普通员工/客户 403、Go 全量 + H5 28 项 + 两端构建通过；P0-P6 闸门全绿"
+      "detail": "用户走查5回归：管理端客服工作台下线(F6.4落点改H5)、显式转人工意图识别、客服中心轻提示；Go全量单测+H5 29项+管理端12项+两端构建通过；verify_handoff/PASS、smoke_e2e/PASS、verify_explicit_handoff/PASS"
     }
   ],
-  "notes": "v1.6 回归：统一密码123456、账号分表（sys_user/sys_staff/sys_customer）、客服中心独立页；verify_handoff PASS、smoke_e2e PASS、注册落 sys_customer id=100001、四账号登录成功、客服中心账号可进 /agent/* 而普通员工/客户 403、Go 全量 + H5 28 项 + 两端构建通过；P0-P6 闸门全绿"
+  "notes": "用户走查5回归：管理端客服工作台下线(F6.4落点改H5)、显式转人工意图识别、客服中心轻提示；Go全量单测+H5 29项+管理端12项+两端构建通过；verify_handoff/PASS、smoke_e2e/PASS、verify_explicit_handoff/PASS"
 }

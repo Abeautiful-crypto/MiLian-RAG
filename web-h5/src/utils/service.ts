@@ -2,6 +2,8 @@
 
 export const AGENT_REFRESH_MS = 3000
 export const SERVICE_DEPT_ID = 5
+/** 操作反馈轻提示的存活时长：短时自动消失，不做常驻色块 */
+export const NOTICE_TOAST_MS = 2600
 
 export interface QueueLike {
   priority: number

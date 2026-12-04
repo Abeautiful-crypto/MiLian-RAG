@@ -183,6 +183,26 @@ func (s *ChatService) Ask(ctx context.Context, rc *retriever.Retriever, req AskR
 		}, nil
 	}
 
+	// 用户显式要求人工客服：不检索、不生成、不返回知识库资料，直接入队（用户走查 5）
+	if s.handoff != nil && req.AppType == model.AppTypeCustomer && IsExplicitHandoff(question) {
+		ticket, err := s.handoff.Request(ctx, session.ID, model.HandoffUserRequest, 2)
+		if err != nil {
+			s.log.Warn("explicit handoff request failed", zap.Error(err), zap.Uint64("session_id", session.ID))
+		} else {
+			if _, err := s.repo.AppendMessage(ctx, session.ID, model.RoleUser, question, "[]", model.MessageOK, false); err != nil {
+				s.log.Warn("append user message failed", zap.Error(err))
+			}
+			return &AskResult{
+				SessionID:     session.ID,
+				SessionKey:    sessionKey,
+				SessionStatus: model.SessionWaiting,
+				Handoff:       ticket,
+				History:       history,
+				LatencyMS:     int(time.Since(start).Milliseconds()),
+			}, nil
+		}
+	}
+
 	searcher := rc
 	if req.CategoryID > 0 {
 		searcher = rc.WithCategory(req.CategoryID)

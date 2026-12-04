@@ -1684,8 +1684,8 @@
       "id": "F6.4",
       "stage": 6,
       "type": "unit",
-      "title": "坐席工作台（管理端内页，按原型落地）",
-      "rule_ref": "需求 FR-25 / AC-15、AC-17；原型 docs/prototype/agent-console.html",
+      "title": "客服中心工作台（H5 独立页面）",
+      "rule_ref": "需求 FR-25 / AC-15、AC-17；用户走查 5 变更：管理端不再提供客服工作台，落点改为 web-h5 /service",
       "wbs": [
         "T37"
       ],
@@ -1697,13 +1697,13 @@
         "AC-17"
       ],
       "modules": [
-        "web-admin/src"
+        "web-h5/src"
       ],
       "test_files": [
-        "web-admin/src/utils/agent.test.ts"
+        "web-h5/src/utils/service.test.ts"
       ],
       "files": [
-        "web-admin/src/views/agent/AgentConsole.vue"
+        "web-h5/src/views/ServiceCenter.vue"
       ],
       "requires": [
         "F6.3"
@@ -1718,7 +1718,7 @@
       "commands": [
         {
           "name": "vitest",
-          "cwd": "web-admin",
+          "cwd": "web-h5",
           "cmd": [
             "npm",
             "run",
@@ -1729,7 +1729,7 @@
         },
         {
           "name": "build",
-          "cwd": "web-admin",
+          "cwd": "web-h5",
           "cmd": [
             "npm",
             "run",

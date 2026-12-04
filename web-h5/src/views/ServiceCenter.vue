@@ -11,8 +11,9 @@
       </div>
     </header>
 
+    <div v-if="notice" class="toast" role="status">{{ notice }}</div>
+
     <div class="h5-body service__body">
-      <p v-if="notice" class="notice-bar">{{ notice }}</p>
       <section class="panel">
         <div class="panel__head">
           <span>待接入队列</span>
@@ -73,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -82,7 +83,8 @@ import {
 } from '@/api/agent'
 import { useStaffAuthStore } from '@/stores/staffAuth'
 import {
-  AGENT_REFRESH_MS, canFinish, canUseAgentConsole, formatWait, priorityLabel, reasonText, sortQueue,
+  AGENT_REFRESH_MS, NOTICE_TOAST_MS, canFinish, canUseAgentConsole,
+  formatWait, priorityLabel, reasonText, sortQueue,
 } from '@/utils/service'
 
 const store = useStaffAuthStore()
@@ -102,6 +104,16 @@ const sortedQueue = computed(() => sortQueue(queue.value))
 
 let queueTimer: number | null = null
 let messageTimer: number | null = null
+let noticeTimer: number | null = null
+
+// 操作反馈只做短时轻提示，2.6s 自动消失，不占用布局空间
+watch(notice, (value) => {
+  if (!value) return
+  if (noticeTimer) window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => {
+    notice.value = ''
+  }, NOTICE_TOAST_MS)
+})
 
 function whoLabel(role: string) {
   if (role === 'user') return '客户'
@@ -232,6 +244,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (queueTimer) window.clearInterval(queueTimer)
   if (messageTimer) window.clearInterval(messageTimer)
+  if (noticeTimer) window.clearTimeout(noticeTimer)
 })
 </script>
 
@@ -240,14 +253,24 @@ onBeforeUnmount(() => {
   padding: 12px 14px 24px;
   display: grid;
   gap: 14px;
+  align-content: start;
 }
-.notice-bar {
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: 9px;
-  background: #fff7e8;
-  color: #976515;
+.toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: 86vw;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(38, 48, 65, .92);
+  color: #fff;
   font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(24, 38, 66, .18);
+  pointer-events: none;
 }
 .header-actions {
   display: flex;

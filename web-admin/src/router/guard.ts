@@ -46,7 +46,6 @@ export const MENU_ITEMS: MenuItem[] = [
   { name: 'kb-handbook', title: '员工手册', roles: ['admin', 'editor'] },
   { name: 'kb-work', title: '工作资料', roles: ['admin', 'editor'] },
   { name: 'tasks', title: '向量化任务', roles: ['admin', 'editor'] },
-  { name: 'agent', title: '客服工作台', roles: ['admin'] },
   { name: 'retrieval-test', title: '检索测试', roles: ['admin'] },
   { name: 'audit', title: '审计日志', roles: ['admin'] },
 ]

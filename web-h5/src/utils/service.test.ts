@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AGENT_REFRESH_MS, canFinish, canUseAgentConsole, formatWait,
+  AGENT_REFRESH_MS, NOTICE_TOAST_MS, canFinish, canUseAgentConsole, formatWait,
   priorityLabel, reasonText, sortQueue,
 } from './service'
 import { resolveLoginRoute } from '@/router/guard'
@@ -45,6 +45,10 @@ describe('canFinish / canUseAgentConsole', () => {
   })
   it('轮询间隔不低于 3s', () => {
     expect(AGENT_REFRESH_MS).toBeGreaterThanOrEqual(3000)
+  })
+  it('操作反馈是短时轻提示，不做常驻色块', () => {
+    expect(NOTICE_TOAST_MS).toBeGreaterThan(0)
+    expect(NOTICE_TOAST_MS).toBeLessThanOrEqual(3000)
   })
 })
 

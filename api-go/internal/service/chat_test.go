@@ -114,6 +114,19 @@ func (chatSearcher) Retrieve(context.Context, client.RetrieveRequest) (*client.R
 	}, nil
 }
 
+// 客户可见的资料（service + public），用于"咨询类问句仍走知识库"的测试。
+type customerChatSearcher struct{}
+
+func (customerChatSearcher) Retrieve(context.Context, client.RetrieveRequest) (*client.RetrieveResult, error) {
+	return &client.RetrieveResult{
+		Items: []dto.RetrieveItem{{
+			ChunkID: "2_1", DocID: "2", Content: "客服热线 400-800-1234", Score: 0.9,
+			Metadata: map[string]any{"kb_type": "service", "scope": "public", "section_path": "联系方式"},
+		}},
+		VisibleTopScore: 0.9,
+	}, nil
+}
+
 func newChatServiceForTest(t *testing.T) (*service.ChatService, *chatFakeRepo, *capturingGenerator) {
 	t.Helper()
 	retriever.Configure(chatSearcher{})
@@ -263,5 +276,129 @@ func TestCustomerSession_AnonymousNotUsed(t *testing.T) {
 	// 匿名身份仍可被记录（内部兜底），但登录入口已在 handler 阻断
 	if repo.sessions[0].UserID != 0 {
 		t.Fatalf("匿名会话 user_id 应为 0，实际 %d", repo.sessions[0].UserID)
+	}
+}
+
+func TestIsExplicitHandoff(t *testing.T) {
+	cases := []struct {
+		question string
+		want     bool
+	}{
+		{"我转接到人工客服", true},
+		{"转人工", true},
+		{"帮我接一下人工客服，谢谢", true},
+		{"我要人工服务", true},
+		{"人工客服", true},
+		{"能不能给我找个真人", true},
+		{"我 转 人工 ！", true},
+		{"如何联系人工客服？", false},
+		{"客服电话是多少", false},
+		{"人工客服的工作时间", false},
+		{"发票怎么开？", false},
+		{"怎么申请退款？", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := service.IsExplicitHandoff(tc.question); got != tc.want {
+			t.Errorf("IsExplicitHandoff(%q) = %v, want %v", tc.question, got, tc.want)
+		}
+	}
+}
+
+type fakeHandoff struct {
+	status       string
+	requests     int
+	lastReason   string
+	lastPriority int8
+}
+
+func (f *fakeHandoff) Status(context.Context, uint64) (string, error) {
+	return f.status, nil
+}
+
+func (f *fakeHandoff) Request(_ context.Context, sessionID uint64, reason string, priority int8) (*service.HandoffTicket, error) {
+	f.requests++
+	f.lastReason = reason
+	f.lastPriority = priority
+	return &service.HandoffTicket{
+		AssignID: 7, SessionID: sessionID, Status: "waiting",
+		Reason: reason, Priority: priority, QueuePosition: 1,
+	}, nil
+}
+
+func customerCtx(t *testing.T, searcher retriever.Searcher) (*retriever.Retriever, *auth.Identity) {
+	t.Helper()
+	retriever.Configure(searcher)
+	t.Cleanup(func() { retriever.Configure(nil) })
+	identity := &auth.Identity{LoggedIn: true, UserID: 9, Role: auth.RoleCustomer}
+	rc, err := retriever.FromCtx(auth.WithContext(context.Background(), identity))
+	if err != nil {
+		t.Fatalf("构造检索器失败: %v", err)
+	}
+	return rc, identity
+}
+
+func TestExplicitHandoff_SkipsRetrievalAndGeneration(t *testing.T) {
+	svc, repo, generator := newChatServiceForTest(t)
+	handoff := &fakeHandoff{}
+	svc.WithHandoff(handoff)
+	rc, identity := customerCtx(t, chatSearcher{})
+
+	result, err := svc.Ask(context.Background(), rc, service.AskRequest{
+		AppType: "customer", Question: "我转接到人工客服", SessionKey: "c-handoff", Identity: identity,
+	})
+	if err != nil {
+		t.Fatalf("问答失败: %v", err)
+	}
+	if result.Handoff == nil {
+		t.Fatal("显式要求人工必须返回排队票据")
+	}
+	if result.SessionStatus != model.SessionWaiting {
+		t.Fatalf("会话应进入 agent_waiting，实际 %s", result.SessionStatus)
+	}
+	if result.Stream != nil {
+		t.Fatal("显式转人工不得调用生成流")
+	}
+	if len(result.Refs) != 0 {
+		t.Fatalf("不得返回知识库引用，实际 %d 条", len(result.Refs))
+	}
+	if generator.calls != 0 {
+		t.Fatalf("不得调用 LLM，实际 %d 次", generator.calls)
+	}
+	if len(repo.logs) != 0 {
+		t.Fatalf("不得产生检索日志，实际 %d 条", len(repo.logs))
+	}
+	if handoff.requests != 1 || handoff.lastReason != model.HandoffUserRequest || handoff.lastPriority != 2 {
+		t.Fatalf("应以 user_request/优先级2 入队一次，实际 requests=%d reason=%s priority=%d",
+			handoff.requests, handoff.lastReason, handoff.lastPriority)
+	}
+	if len(repo.appended) != 1 || repo.appended[0].Role != model.RoleUser {
+		t.Fatalf("用户消息仍需落库，实际 %+v", repo.appended)
+	}
+}
+
+func TestConsultQuestion_StillAnswersFromKnowledgeBase(t *testing.T) {
+	repo := newChatFakeRepo()
+	generator := &capturingGenerator{}
+	handoff := &fakeHandoff{}
+	svc := service.NewChatService(generator, repo, config.RetrievalConfig{
+		RecallTopK: 20, RerankTopN: 3, HistoryRounds: 6, HandoffThreshold: 0.01,
+	}, nil).WithHandoff(handoff)
+	rc, identity := customerCtx(t, customerChatSearcher{})
+
+	result, err := svc.Ask(context.Background(), rc, service.AskRequest{
+		AppType: "customer", Question: "如何联系人工客服？", SessionKey: "c-consult", Identity: identity,
+	})
+	if err != nil {
+		t.Fatalf("问答失败: %v", err)
+	}
+	if result.Stream != nil {
+		_ = result.Stream.Close()
+	}
+	if handoff.requests != 0 || result.Handoff != nil {
+		t.Fatalf("咨询类问句不得转人工，实际 requests=%d handoff=%+v", handoff.requests, result.Handoff)
+	}
+	if len(repo.logs) == 0 {
+		t.Fatal("咨询类问句应走知识库检索并留检索日志")
 	}
 }
