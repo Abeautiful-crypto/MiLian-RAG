@@ -148,3 +148,8 @@
 - 交付：管理端客服工作台下线（F6.4 落点改 H5 /service）、显式转人工意图识别、客服中心提示区改为轻量 toast。
 - 验证：`verify_handoff.py` PASS、`smoke_e2e.py` PASS、`verify_explicit_handoff.py` PASS、Go 全量单测 + 两端测试与构建、F6.4/F6.6 闸门 PASS，38/38 保持全绿。
 - 入口不变：`/service`（客服中心）、`/staff`（员工手册）、`/login`（客户问答）、`/admin/`（管理端，已无客服工作台）。
+
+## 用户走查 6（2026-12-04）
+
+- 交付：四端原型图（智能客服 / 员工手册 / 客服中心 / 统一管理端）全部与当前实现一致；需求分析文档与项目开发计划 v2 docx 按代码现状修订（坐席落点、账号三表、显式转人工、agent_seat 取消）。
+- 锚点同步：`.agent/README.md`、`rag-dev-rules/SKILL.md`、`dev-plan.md`（P6 出口与四端口径）、`features.json` F6.4 rule_ref 指向 `service-center.html`。

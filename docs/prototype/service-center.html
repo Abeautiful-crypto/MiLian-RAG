@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>米连客服中心 · 独立工作台原型</title>
+<style>
+  :root{--blue:#3b6cf5;--blue-dark:#2955d8;--ink:#1f2733;--muted:#8a95a5;--line:#e8eef7;--bg:#eef5ff;--ok:#0e9f6e;--warn:#d98c1a;--danger:#e05252}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#dde7f3;display:flex;gap:34px;align-items:flex-start;justify-content:center;padding:34px 16px;min-height:100vh;font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .phone{width:390px;height:760px;background:#f7fafd;border-radius:30px;box-shadow:0 18px 50px rgba(30,60,110,.28);display:flex;flex-direction:column;overflow:hidden;position:relative}
+  .phone-tag{position:absolute;top:-26px;left:50%;transform:translateX(-50%);font-size:11px;color:#5b7089;letter-spacing:.08em;white-space:nowrap}
+  .navbar{height:46px;flex:0 0 46px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative;font-size:16px;font-weight:600;border-bottom:1px solid #f1f4f9}
+  .back{position:absolute;left:16px;top:11px;width:22px;height:22px;border:none;background:none;cursor:pointer;padding:0;display:none}
+  .navbar.has-back .back{display:block}
+  .back:before{content:"";display:block;width:10px;height:10px;border-left:2px solid #263041;border-bottom:2px solid #263041;transform:rotate(45deg)}
+  .navbar-actions{position:absolute;right:12px;top:9px;display:flex;gap:6px}
+  .navbar-actions a,.navbar-actions button{font-size:11px;color:var(--blue);text-decoration:none;border:1px solid #bcd1ff;background:#f5f9ff;border-radius:14px;padding:3px 9px}
+  .navbar-actions button{cursor:pointer}
+  .scroll{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+  /* 登录 */
+  .login{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 30px;background:#f7fafd}
+  .login .logo{text-align:center;margin-bottom:26px}
+  .login .logo .mark{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:linear-gradient(135deg,#7b9dff,#3b6cf5);display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff}
+  .login .logo h1{font-size:20px}.login .logo p{font-size:12px;color:var(--muted);margin-top:5px}
+  .login label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
+  .login input{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:#fff;outline:none;font-size:14px}
+  .login input:focus{border-color:var(--blue)}
+  .login-btn{width:100%;margin-top:22px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;padding:12px;cursor:pointer}
+  .login-btn:hover{background:var(--blue-dark)}
+  .login-tip{font-size:11px;color:var(--muted);text-align:center;margin-top:12px;line-height:1.7}
+  .demo-tip{margin-top:18px;background:#eef3ff;border:1px dashed #b9ccff;border-radius:10px;padding:9px 12px;font-size:11px;color:#4a62b8;text-align:center}
+  /* 工作台 */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px 0}
+  .stat{background:#fff;border-radius:11px;padding:10px 12px;box-shadow:0 3px 12px rgba(60,90,150,.06)}
+  .stat b{display:block;font-size:18px;color:var(--blue)}
+  .stat span{font-size:10px;color:var(--muted)}
+  .panel-t{padding:14px 14px 8px;font-size:13px;font-weight:700}
+  .panel-t span{font-size:10px;color:var(--muted);font-weight:400;margin-left:6px}
+  .queue{padding:0 14px}
+  .qcard{background:#fff;border-radius:12px;padding:11px 13px;margin-bottom:10px;box-shadow:0 3px 12px rgba(60,90,150,.06)}
+  .qcard .r1{display:flex;align-items:center;gap:7px}
+  .qcard .r1 b{font-size:14px}
+  .pill{font-size:10px;border-radius:9px;padding:1px 8px;white-space:nowrap}
+  .pill.p2{background:#fdeaea;color:var(--danger)}
+  .pill.p1{background:#fff3e2;color:var(--warn)}
+  .pill.p0{background:#f1f3f5;color:#5c6672}
+  .pill.waiting{background:#e7f8f1;color:var(--ok)}
+  .qcard .r1 .ago{margin-left:auto;font-size:11px;color:var(--warn);font-weight:600}
+  .qcard .r2{font-size:11px;color:var(--muted);margin-top:5px}
+  .qcard .r3{display:flex;gap:8px;margin-top:9px}
+  .btn{flex:1;border:1px solid var(--line);border-radius:9px;background:#fff;padding:8px 0;font-size:12px;cursor:pointer}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .empty{background:#fff;border-radius:12px;padding:22px 0;text-align:center;font-size:12px;color:var(--muted);box-shadow:0 3px 12px rgba(60,90,150,.05)}
+  /* 对话 */
+  .chat{padding:10px 14px 4px}
+  .msg{display:flex;gap:8px;margin:11px 0;align-items:flex-start}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:82%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:3px}
+  .msg.agent .bubble{background:#fff;color:var(--ink);border-bottom-left-radius:3px;box-shadow:0 2px 9px rgba(60,90,150,.07)}
+  .msg.bot .bubble{background:#eef3f9;color:#4b586b;border-bottom-left-radius:3px}
+  .who{font-size:10px;color:var(--muted);margin-bottom:3px}
+  .dock{flex:0 0 auto;background:#fff;border-top:1px solid var(--line);padding:10px 14px 14px}
+  .inputbox{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:22px;padding:6px 6px 6px 14px;background:#fff}
+  .inputbox input{flex:1;border:0;outline:none;font-size:13px;background:none}
+  .send{border:0;border-radius:16px;background:var(--blue);color:#fff;width:56px;height:32px;font-size:12px;cursor:pointer}
+  .actions{display:flex;gap:8px;margin-top:9px}
+  .actions .btn.primary{background:var(--ok);border-color:var(--ok)}
+  .actions .btn.warn{color:var(--danger)}
+  /* 小结弹层 */
+  .mask{position:absolute;inset:0;background:rgba(20,30,50,.45);display:none;align-items:center;justify-content:center;z-index:60}
+  .mask.on{display:flex}
+  .sheet{width:320px;background:#fff;border-radius:14px;padding:16px}
+  .sheet h3{font-size:15px;margin-bottom:4px}
+  .sheet p{font-size:11px;color:var(--muted);margin-bottom:10px}
+  .sheet textarea{width:100%;height:78px;border:1px solid var(--line);border-radius:9px;padding:9px;font-size:12px;resize:none;outline:none}
+  .sheet .r{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+  /* 轻提示（与实现一致：顶部胶囊、2.6s 自动消失，不做常驻大色块） */
+  .toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(31,39,51,.92);color:#fff;padding:8px 16px;border-radius:999px;font-size:12px;z-index:70;opacity:0;transition:.2s;max-width:86vw;text-align:center;pointer-events:none}
+  .toast.on{opacity:1}
+</style></head><body>
+
+<div class="phone" id="phoneLogin">
+  <div class="phone-tag">屏 1 · 客服中心独立登录页（/service/login）</div>
+  <div class="login">
+    <div class="logo">
+      <div class="mark">🎧</div>
+      <h1>米连客服中心</h1>
+      <p>坐席工作台 · 仅客服中心部门与管理员可进入</p>
+    </div>
+    <label>工号 / 账号</label>
+    <input id="lgUser" value="staffkefu" placeholder="请输入坐席账号">
+    <label>密码</label>
+    <input id="lgPass" type="password" value="123456" placeholder="请输入密码">
+    <button class="login-btn" onclick="doLogin()">登录客服中心</button>
+    <p class="login-tip">与员工手册账号互通：登录后可直接进入员工手册查阅资料<br>非客服中心部门员工只能进入员工手册</p>
+    <div class="demo-tip">演示账号：staffkefu / 123456（客服中心 · 坐席）</div>
+  </div>
+</div>
+
+<div class="phone" id="phoneWork" style="display:none">
+  <div class="phone-tag">屏 2 · 坐席工作台（/service）</div>
+  <div class="navbar" id="navbar">
+    <button class="back" onclick="goBack()" aria-label="返回"></button>
+    <span id="navTitle">米连客服中心</span>
+    <div class="navbar-actions">
+      <a href="handbook-prototype.html">员工手册 →</a>
+      <button onclick="doLogout()">退出</button>
+    </div>
+  </div>
+
+  <div class="scroll" id="scroll">
+    <div class="stats">
+      <div class="stat"><b id="stQueue">0</b><span>待接入</span></div>
+      <div class="stat"><b id="stChat">0</b><span>服务中</span></div>
+      <div class="stat"><b id="stDone">0</b><span>今日完成</span></div>
+    </div>
+
+    <div class="panel-t">待接入队列<span>按优先级与等待时长排序 · 3s 自动刷新</span></div>
+    <div class="queue" id="queue"></div>
+
+    <div id="chatPanel" style="display:none">
+      <div class="panel-t" id="chatTitle">对话</div>
+      <div class="chat" id="chat"></div>
+    </div>
+  </div>
+
+  <div class="dock" id="dock" style="display:none">
+    <div class="inputbox">
+      <input id="input" placeholder="以人工身份回复客户（不经过大模型）" onkeydown="if(event.key==='Enter')reply()">
+      <button class="send" onclick="reply()">回复</button>
+    </div>
+    <div class="actions">
+      <button class="btn warn" onclick="askSummary()">结束当轮（必填小结）</button>
+    </div>
+  </div>
+
+  <div class="mask" id="mask"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+let queue=[
+  {id:'A-1024',name:'客户 林女士',reason:'user_request',reasonText:'用户主动要求人工',priority:2,priText:'P2 用户请求',waited:38,
+   msgs:[['user','我转接到人工客服'],['bot','这个问题我先帮您转给人工客服，当前排在第 1 位，接入后会在这里回复您，不用重复描述～'],['user','好的，等我一下']]},
+  {id:'A-1023',name:'客户（未注册）',reason:'unresolved',reasonText:'机器人未命中自动转人工',priority:1,priText:'P1 未命中',waited:104,
+   msgs:[['user','积分兑换的礼品多久发货？'],['bot','知识库里暂时没有这方面的内容，已为您转接人工客服，当前排在第 1 位…']]}
+];
+let active=null, done=0, timer=null;
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)}
+
+function ago(sec){const m=Math.floor(sec/60);return m>0?(m+' 分 '+(sec%60)+' 秒'):(sec+' 秒')}
+
+function renderStats(){
+  $('stQueue').textContent=queue.filter(q=>!q.serving).length;
+  $('stChat').textContent=queue.filter(q=>q.serving).length;
+  $('stDone').textContent=done;
+}
+function renderQueue(){
+  const list=[...queue].sort((a,b)=>b.priority-a.priority||b.waited-a.waited);
+  $('queue').innerHTML=list.length?list.map(q=>`
+    <div class="qcard">
+      <div class="r1"><b>${esc(q.name)}</b><span class="pill p${q.priority}">${q.priText}</span><span class="ago">等待 ${ago(q.waited)}</span></div>
+      <div class="r2">${esc(q.reasonText)} · 排位第 ${list.indexOf(q)+1}</div>
+      <div class="r3">
+        <button class="btn primary" ${q.serving?'disabled':''} onclick="accept('${q.id}')">${q.serving?'服务中':'接入'}</button>
+        <button class="btn" onclick="viewChat('${q.id}')">查看对话</button>
+      </div>
+    </div>`).join(''):'<div class="empty">暂无排队，等待新请求接入…</div>';
+  renderStats();
+}
+function find(id){return queue.find(q=>q.id===id)}
+
+function accept(id){
+  const q=find(id);if(!q||q.serving)return;
+  q.serving=true;
+  openChat(q);renderQueue();
+  toast('已接入 '+q.name+'，会话进入服务中');
+}
+function viewChat(id){const q=find(id);if(q)openChat(q)}
+function openChat(q){
+  active=q;
+  $('chatPanel').style.display='block';$('dock').style.display='block';
+  $('chatTitle').textContent='对话 · '+q.name+'（'+q.priText+'）';
+  $('navbar').classList.add('has-back');
+  renderMsgs();
+}
+function renderMsgs(){
+  $('chat').innerHTML=active.msgs.map(m=>`
+    <div class="msg ${m[0]}"><div><div class="who">${m[0]==='user'?'客户':m[0]==='agent'?'坐席（我）':'机器人'}</div><div class="bubble">${esc(m[1])}</div></div></div>`).join('');
+  $('scroll').scrollTop=$('scroll').scrollHeight;
+}
+function reply(){
+  const t=$('input').value.trim();if(!t)return;
+  active.msgs.push(['agent',t]);$('input').value='';renderMsgs();
+}
+function askSummary(){
+  $('mask').classList.add('on');
+  $('mask').innerHTML=`<div class="sheet"><h3>结束当轮服务</h3><p>小结必填，写清处理结果；结束后用户再提问将回到机器人优先。</p>
+    <textarea id="summary" placeholder="例如：已核实物流时效为 48 小时，客户知悉并接受。"></textarea>
+    <div class="r"><button class="btn" onclick="$('mask').classList.remove('on')">取消</button><button class="btn primary" onclick="finish()">确认结束</button></div></div>`;
+}
+function finish(){
+  const s=$('summary').value.trim();
+  if(!s){toast('请填写小结后再结束当轮');return}
+  active.serving=false;active.closed=true;
+  queue=queue.filter(q=>q!==active);
+  done++;active=null;
+  $('chatPanel').style.display='none';$('dock').style.display='none';
+  $('navbar').classList.remove('has-back');
+  $('mask').classList.remove('on');
+  renderQueue();
+  toast('会话已结束（小结已归档），客户回到机器人优先');
+}
+function goBack(){
+  if(active){openChat(active);return}
+  $('chatPanel').style.display='none';$('dock').style.display='none';
+  $('navbar').classList.remove('has-back');
+}
+function doLogin(){
+  if($('lgUser').value.trim()!=='staffkefu'){toast('演示环境仅支持 staffkefu 登录');return}
+  $('phoneLogin').style.display='none';$('phoneWork').style.display='flex';
+  renderQueue();toast('欢迎回来，客服中心坐席');
+  timer=setInterval(()=>{queue.forEach(q=>{if(!q.serving&&!q.closed)q.waited++});renderQueue()},3000);
+}
+function doLogout(){
+  clearInterval(timer);
+  $('phoneWork').style.display='none';$('phoneLogin').style.display='flex';
+  toast('已退出客服中心');
+}
+</script>
+</body></html>

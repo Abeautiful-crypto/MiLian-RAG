@@ -76,7 +76,7 @@ th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute
 @media(max-width:900px){.layout{grid-template-columns:1fr}.side{display:none}.kpis{grid-template-columns:repeat(2,1fr)}.rule{grid-template-columns:1fr}}
 </style></head><body>
 <div class="top"><div class="brand">米连科技 · <span>知识库管理</span></div><span class="endtag">统一管理端</span>
-  <div class="links"><a href="assistant-prototype.html">客服端 →</a><a href="handbook-prototype.html">员工手册端 →</a></div>
+  <div class="links"><a href="assistant-prototype.html">客服端 →</a><a href="handbook-prototype.html">员工手册端 →</a><a href="service-center.html">客服中心端 →</a></div>
 </div>
 <div class="subbar" id="subbar"></div>
 <div class="layout"><aside class="side" id="side"></aside><div class="main" id="main"></div></div>
@@ -211,7 +211,7 @@ function test(){
   return '<div class="card"><h3>检索测试</h3><p class="hint">切换身份提问，直观看到「客户查不到内部资料」的效果。</p>'+
     '<div class="row"><div class="seg" id="seg"><button class="'+(role==='customer'?'on':'')+'" onclick="setRole(\'customer\')">以客户身份</button><button class="'+(role==='staff'?'on':'')+'" onclick="setRole(\'staff\')">以员工身份</button></div>'+
     '<input id="tq" style="width:300px" placeholder="例如：年假怎么申请？" onkeydown="if(event.key===\'Enter\')runTest()"><button class="btn primary" onclick="runTest()">检索</button></div>'+
-    '<div id="rolehint" style="font-size:11px;color:#697386;margin:2px 0 10px">'+(role==='customer'?'当前身份：客户（未登录）· 只能检索 scope=public':'当前身份：员工（技术中心）· 可检索 public + staff，机密需部门匹配')+'</div><div id="hitbox"></div></div>';
+    '<div id="rolehint" style="font-size:11px;color:#697386;margin:2px 0 10px">'+(role==='customer'?'当前身份：客户（未登录）· 只能检索 scope=public':'当前身份：员工（信息技术部）· 可检索 public + staff，机密需部门匹配')+'</div><div id="hitbox"></div></div>';
 }
 function setRole(r){
   role=r;

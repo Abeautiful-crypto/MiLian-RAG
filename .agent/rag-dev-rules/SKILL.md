@@ -39,4 +39,4 @@ description: 米连科技 RAG 企业知识库的 AI 开发约束（按 general/b
 
 > 需求锚点：`docs/米连科技RAG企业知识库_需求分析文档.docx`（FR-01~21）
 > 计划锚点：`docs/米连科技RAG企业知识库_项目开发计划.docx`（8 周 / 40 人日 / 6 阶段 / 33 任务）
-> 原型锚点：`docs/prototype/`（客服 H5 / 员工手册 H5 / 管理端，390px）
+> 原型锚点：`docs/prototype/`（智能客服 H5 / 员工手册 H5 / 客服中心 H5 独立页 / 管理端，390px）

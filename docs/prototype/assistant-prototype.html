@@ -75,7 +75,7 @@
 <body>
 <div class="phone">
   <div class="statusbar"><span>10:00</span><div class="icons"><i class="sig"></i><i class="wifi"></i><i class="bat"><i></i></i></div></div>
-  <div class="navbar"><button class="back" onclick="toast('返回上一页')" aria-label="返回"></button>米连智能客服<a class="switch" href="handbook-prototype.html">员工手册 →</a></div>
+  <div class="navbar"><button class="back" onclick="toast('返回上一页')" aria-label="返回"></button>米连智能客服<a class="switch" href="handbook-prototype.html" style="right:76px">手册</a><a class="switch" href="service-center.html">客服中心 →</a></div>
 
   <div class="scroll" id="scroll">
     <div class="hero">
@@ -138,6 +138,11 @@
 
 <script src="kb-data.js"></script>
 <script>
+/* 显式要求人工客服：不检索、不返回资料，直接提示已转人工（与线上实现文案一致） */
+function isHandoff(q){const s=q.replace(/[\s，。？?!！]/g,'');
+  if(/怎么|如何|怎样|哪里|在哪|电话|号码|多少|渠道|工作时间/.test(s))return false;
+  return /转人工|接人工|要人工|找人工|人工客服|人工服务|真人|客服人员/.test(s);}
+let ticket={no:1024,rank:1};
 const GROUPS=[
  ['怎么修改绑定手机号？','会员自动续费怎么关？','充值的钱能退吗？'],
  ['实名认证要多久？','账号被封了怎么申诉？','你们怎么保护我的隐私？'],
@@ -163,7 +168,16 @@ function scoreOf(q,e){
   for(const k of e.title.split(/[，,、（）()·\s]/)){if(k.length>1&&q.includes(k))s+=4}
   return s;
 }
+function handoffKB(q){
+  ticket={no:1024,rank:1+(ticket.rank%2)};
+  return {
+    ans:'这个问题我先帮您转给人工客服，当前排在第 '+ticket.rank+' 位，接入后会在这里回复您，不用重复描述～',
+    src:['[1] 转人工 · 人工排队 ticket='+ticket.no+'（reason=user_request，priority=P2）',
+         '[2] 说明：转人工期间机器人暂停自动回复，坐席接入后直接对话']
+  };
+}
 function findKB(q){
+  if(isHandoff(q))return handoffKB(q);
   const pool=publicPool();
   const hits=pool.map(e=>({e,s:scoreOf(q,e)})).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s).slice(0,3);
   if(!hits.length){

@@ -154,14 +154,15 @@
       企业微信一键登录
     </button>
     <p class="login-tip">忘记密码请联系人事部（分机 8021）<br>账号异常请提交 IT 服务台工单</p>
-    <div class="demo-tip">演示环境：直接点登录即可进入（默认身份：技术中心 · 陈春博）</div>
+    <div class="demo-tip">演示环境：直接点登录即可进入（默认身份：信息技术部 · 陈春博）</div>
   </div>
 
   <div class="statusbar"><span>09:30</span><div class="icons"><i class="sig"></i><i class="wifi"></i><i class="bat"><i></i></i></div></div>
   <div class="navbar" id="navbar">
     <button class="back" onclick="goBack()" aria-label="返回"></button>
     <span id="navbar-title">米连员工手册</span>
-    <a class="switch" href="assistant-prototype.html" id="switchlink">客服端 →</a>
+    <a class="switch" href="assistant-prototype.html" id="switchlink" style="right:76px">客服端</a>
+    <a class="switch" href="service-center.html" id="svclink" style="display:none">客服中心 →</a>
   </div>
 
   <div class="scroll" id="scroll">
@@ -171,7 +172,7 @@
           <div class="avatar-lg" id="avatar-ini">陈</div>
           <div>
             <div class="name" id="me-name">陈春博</div>
-            <div class="meta" id="me-meta">技术中心 · 后端开发 · 工号 ML2026087</div>
+            <div class="meta" id="me-meta">信息技术部 · 后端开发 · 工号 ML2026087</div>
           </div>
         </div>
         <div class="badges">
@@ -263,10 +264,11 @@ function doLogin(wx){
   const acc=(wx?'ML2026087':($('acc').value.trim()||'ML2026087'));
   const pwd=(wx?'demo':($('pwd').value.trim()||'demo'));
   if(!pwd){toast('请输入密码');return}
-  ME={name:'陈春博',dept:'技术中心',role:'后端开发',empNo:acc,loginAt:Date.now()};
+  ME={name:'陈春博',dept:'信息技术部',role:'后端开发',empNo:acc,loginAt:Date.now()};
+  $('svclink').style.display='block';
   localStorage.setItem(SKEY,JSON.stringify(ME));
   showApp();
-  toast('登录成功，已按「技术中心」授权');
+  toast('登录成功，已按「信息技术部」授权');
 }
 function doLogout(){
   localStorage.removeItem(SKEY);
@@ -307,7 +309,7 @@ function renderWorkPreview(){
   $('workpreview').innerHTML=list.length?list.map(d=>
     '<div class="work-item" onclick="askDoc(\''+d.id+'\')">'+
     '<span class="wt'+(d.scope==='confidential'?' conf':'')+'">'+esc(d.type||'资料')+'</span>'+
-    '<div><div class="tt">'+esc(d.title)+'</div><div class="dt">'+esc(d.date)+' · '+esc(d.author||'技术中心')+'</div></div></div>').join('')
+    '<div><div class="tt">'+esc(d.title)+'</div><div class="dt">'+esc(d.date)+' · '+esc(d.author||'信息技术部')+'</div></div></div>').join('')
     :'<div style="font-size:12px;color:#9aa6b6;padding:6px 0">当前部门暂无可查阅的工作资料</div>';
 }
 

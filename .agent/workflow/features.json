@@ -1685,7 +1685,7 @@
       "stage": 6,
       "type": "unit",
       "title": "客服中心工作台（H5 独立页面）",
-      "rule_ref": "需求 FR-25 / AC-15、AC-17；用户走查 5 变更：管理端不再提供客服工作台，落点改为 web-h5 /service",
+      "rule_ref": "需求 FR-25 / AC-15、AC-17；用户走查 5 变更：管理端不再提供客服工作台，落点改为 web-h5 /service；原型 docs/prototype/service-center.html",
       "wbs": [
         "T37"
       ],
