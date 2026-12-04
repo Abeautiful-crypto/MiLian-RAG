@@ -50,12 +50,12 @@ def mysql(sql: str) -> str:
 def main() -> int:
     failures: list[str] = []
 
-    username = f"handoff{int(time.time()) % 100000}"
-    reg = httpx.post(f"{API}/auth/register", json={"username": username, "password": "cust123456", "nickname": "转人工验证"}, timeout=15)
-    if reg.status_code != 200:
-        print("注册失败", reg.text[:200])
+    # 复用固定演示客户，避免每次回归都在 sys_customer 里堆测试账号
+    demo = httpx.post(f"{API}/auth/login", json={"username": "userdemo", "password": "123456"}, timeout=15)
+    if demo.status_code != 200 or demo.json().get("code") != 0:
+        print("演示客户登录失败（先跑 scripts/seed_accounts.py）", demo.text[:200])
         return 1
-    headers = {"Authorization": f"Bearer {reg.json()['data']['token']}", "X-App-Type": "customer"}
+    headers = {"Authorization": f"Bearer {demo.json()['data']['token']}", "X-App-Type": "customer"}
 
     # 1. 问一个知识库没有的问题 → 自动转人工
     answer, info = sse({"app_type": "customer", "question": "能用积分兑换火星基地考察名额吗"}, headers)
@@ -82,7 +82,7 @@ def main() -> int:
         pass
 
     # 3. 坐席接入 + 回复（走真实接口 F6.3）
-    admin = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "admin123"}, timeout=10)
+    admin = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "123456"}, timeout=10)
     seat_headers = {"Authorization": f"Bearer {admin.json()['data']['token']}"}
     queue = httpx.get(f"{API}/agent/queue", headers=seat_headers, timeout=15).json()["data"]["items"]
     target = next((item for item in queue if item["session_key"] == session_key), None)

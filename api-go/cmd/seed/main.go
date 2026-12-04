@@ -2,7 +2,8 @@
 //
 //	go run ./cmd/seed -dsn "root:milian_root@tcp(127.0.0.1:3307)/milian_rag?charset=utf8mb4&parseTime=true&loc=Local"
 //
-// 说明：本系统只保留一个管理员角色；管理员密码改这里重跑，或直接改库。
+// 说明：sys_user 只放内部账号（admin/editor）；员工在 sys_staff、客户在 sys_customer，
+// 演示账号统一由 scripts/seed_accounts.py 初始化（密码 123456）。
 package main
 
 import (
@@ -20,7 +21,7 @@ import (
 
 const (
 	adminUsername    = "admin"
-	adminPassword    = "admin123"
+	adminPassword    = "123456"
 	adminDisplayName = "系统管理员"
 )
 

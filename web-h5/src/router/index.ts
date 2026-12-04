@@ -1,9 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { getToken } from '@/stores/staffAuth'
-import { resolveAuthGuard } from './guard'
-
-const STAFF_ROUTES = new Set(['staff-home', 'staff-chat'])
+import { resolveAuthGuard, resolveLoginRoute } from './guard'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -36,6 +34,19 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/StaffChat.vue'),
     meta: { requiresAuth: true },
   },
+  // 客服中心：独立登录页 + 独立工作台，不与员工手册共用页面
+  {
+    path: '/service/login',
+    name: 'service-login',
+    component: () => import('@/views/ServiceLogin.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/service',
+    name: 'service-center',
+    component: () => import('@/views/ServiceCenter.vue'),
+    meta: { requiresAuth: true },
+  },
 ]
 
 const router = createRouter({
@@ -44,13 +55,12 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  const isStaff = STAFF_ROUTES.has(String(to.name))
   return resolveAuthGuard({
     requiresAuth: Boolean(to.meta.requiresAuth),
     isPublic: Boolean(to.meta.public),
     token: getToken(),
     fullPath: to.fullPath,
-    loginRoute: isStaff ? 'staff-login' : 'customer-login',
+    loginRoute: resolveLoginRoute(String(to.name)),
   })
 })
 

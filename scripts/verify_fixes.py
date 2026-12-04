@@ -38,7 +38,7 @@ def sse(payload: dict, headers: dict) -> tuple[str, dict]:
 def main() -> int:
     failures: list[str] = []
 
-    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "admin123"}, timeout=10)
+    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "123456"}, timeout=10)
     if login.status_code != 200:
         print("管理员登录失败，先跑 go run ./cmd/seed")
         return 1
@@ -94,7 +94,7 @@ def main() -> int:
         print("[4] 当前没有失败任务，跳过")
 
     # 5) 只保留管理员账号
-    legacy = httpx.post(f"{API}/auth/login", json={"username": "staff01", "password": "staff123"}, timeout=10)
+    legacy = httpx.post(f"{API}/auth/login", json={"username": "staff01", "password": "123456"}, timeout=10)
     print("[5] staff01 登录:", legacy.status_code, legacy.json().get("message"))
     if legacy.status_code == 200:
         failures.append("历史演示账号仍可登录")

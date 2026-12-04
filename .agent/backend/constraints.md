@@ -137,3 +137,11 @@ func FromCtx(ctx context.Context) (*Retriever, error) {
 3. **失败必须可处置**：任何异步失败（任务、上传、生成）都要给出「为什么失败 + 下一步怎么做」，并提供重试入口；源文件丢失时直接提示重新上传，而不是让用户反复点重试。
 4. **提示不许自相矛盾**：同一轮回答里不得同时出现「未检索到」与「无权查看」；用 `visible_top_score` / `blocked_top_score` 判定文案。
 5. **账号最小化**：只保留一个管理员账号（存 `sys_user`，bcrypt），不内置多角色演示账号。
+
+## 账号分表与客服中心铁律（v1.6，2026-12-04）
+
+1. `sys_user` 只放 admin/editor；员工在 `sys_staff`；C 端客户在 `sys_customer`。注册接口只写 `sys_customer`。
+2. 三表 id 段不重叠：sys_user 1~9999、sys_customer 100000+、sys_staff 200000+；`chat_session.user_id` 引用全局 id，历史账号保留原 id（16/17/18）不做迁移。
+3. 用户名三表联合唯一；认证按 sys_user → sys_staff → sys_customer 顺序查找，**role 由所属表决定**，禁止由前端传入 role。
+4. 客服中心是独立页面（`/service/login` + `/service`），不与员工手册共用；客服中心部门（`dept_id=5`）员工也可登录员工手册，但只有该部门员工与 admin 可操作 `/agent/*`（`RequireAgent`）。
+5. 演示环境统一密码 `123456`，账号由 `scripts/seed_accounts.py` 幂等初始化；回归脚本复用固定演示账号，不得批量注册随机账号污染用户表。

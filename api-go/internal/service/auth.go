@@ -1,4 +1,8 @@
 // Package service 承载业务编排。本文件是登录与身份查询。
+//
+// 账号分表（v1.6）：sys_user 只放 admin/editor，员工在 sys_staff，C 端客户在 sys_customer。
+// 三张表的 id 全局不冲突：sys_user 1~9999、sys_customer 100000+、sys_staff 200000+；
+// 历史账号保留原 id（16/17/18），因此 chat_session.user_id 无需迁移。
 package service
 
 import (
@@ -40,6 +44,24 @@ type LoginResult struct {
 	User      UserInfo `json:"user"`
 }
 
+// account 是三张账号表统一后的视图（不落库）。
+type account struct {
+	ID           uint64
+	Username     string
+	PasswordHash string
+	DisplayName  string
+	Role         string
+	DeptID       uint64
+	Status       int8
+	Table        string
+}
+
+const (
+	tableUser     = "sys_user"
+	tableStaff    = "sys_staff"
+	tableCustomer = "sys_customer"
+)
+
 // AuthService 登录与身份。
 type AuthService struct {
 	db     *gorm.DB
@@ -55,46 +77,122 @@ func NewAuthService(db *gorm.DB, secret string, expire time.Duration) *AuthServi
 	return &AuthService{db: db, secret: secret, expire: expire}
 }
 
-// Login 校验账号密码并签发 JWT。
-func (s *AuthService) Login(username, password string) (*LoginResult, error) {
-	username = strings.TrimSpace(username)
-	if username == "" || password == "" {
+// findAccount 按登录名依次查三张账号表，角色由所在表决定。
+func (s *AuthService) findAccount(username string) (*account, error) {
+	if s.db == nil {
 		return nil, ErrInvalidCredentials
 	}
 	var user model.User
-	if err := s.db.Where("username = ?", username).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrInvalidCredentials
-		}
+	err := s.db.Where("username = ?", username).First(&user).Error
+	if err == nil {
+		return &account{ID: user.ID, Username: user.Username, PasswordHash: user.PasswordHash,
+			DisplayName: user.DisplayName, Role: user.Role, DeptID: user.DeptID,
+			Status: user.Status, Table: tableUser}, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
-	if user.Status != 1 {
+
+	var staff model.Staff
+	err = s.db.Where("username = ?", username).First(&staff).Error
+	if err == nil {
+		return &account{ID: staff.ID, Username: staff.Username, PasswordHash: staff.PasswordHash,
+			DisplayName: staff.DisplayName, Role: auth.RoleStaff, DeptID: staff.DeptID,
+			Status: staff.Status, Table: tableStaff}, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	var customer model.Customer
+	err = s.db.Where("username = ?", username).First(&customer).Error
+	if err == nil {
+		return &account{ID: customer.ID, Username: customer.Username, PasswordHash: customer.PasswordHash,
+			DisplayName: customer.DisplayName, Role: auth.RoleCustomer,
+			Status: customer.Status, Table: tableCustomer}, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	return nil, ErrInvalidCredentials
+}
+
+// findAccountByID 按主键查（历史小 id 也在分表里，故三表依次查）。
+func (s *AuthService) findAccountByID(id uint64) (*account, error) {
+	if s.db == nil {
+		return nil, ErrUserNotFound
+	}
+	var user model.User
+	if err := s.db.Where("id = ?", id).First(&user).Error; err == nil {
+		return &account{ID: user.ID, Username: user.Username, PasswordHash: user.PasswordHash,
+			DisplayName: user.DisplayName, Role: user.Role, DeptID: user.DeptID,
+			Status: user.Status, Table: tableUser}, nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	var staff model.Staff
+	if err := s.db.Where("id = ?", id).First(&staff).Error; err == nil {
+		return &account{ID: staff.ID, Username: staff.Username, PasswordHash: staff.PasswordHash,
+			DisplayName: staff.DisplayName, Role: auth.RoleStaff, DeptID: staff.DeptID,
+			Status: staff.Status, Table: tableStaff}, nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	var customer model.Customer
+	if err := s.db.Where("id = ?", id).First(&customer).Error; err == nil {
+		return &account{ID: customer.ID, Username: customer.Username, PasswordHash: customer.PasswordHash,
+			DisplayName: customer.DisplayName, Role: auth.RoleCustomer,
+			Status: customer.Status, Table: tableCustomer}, nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	return nil, ErrUserNotFound
+}
+
+func (s *AuthService) updateLastLogin(acc *account, now time.Time) {
+	switch acc.Table {
+	case tableStaff:
+		_ = s.db.Model(&model.Staff{}).Where("id = ?", acc.ID).Update("last_login_at", now).Error
+	case tableCustomer:
+		_ = s.db.Model(&model.Customer{}).Where("id = ?", acc.ID).Update("last_login_at", now).Error
+	default:
+		_ = s.db.Model(&model.User{}).Where("id = ?", acc.ID).Update("last_login_at", now).Error
+	}
+}
+
+// Login 校验账号密码并签发 JWT。
+func (s *AuthService) Login(username, password string) (*LoginResult, error) {
+	username = strings.TrimSpace(username)
+	if username == "" || password == "" || s.db == nil {
+		return nil, ErrInvalidCredentials
+	}
+	acc, err := s.findAccount(username)
+	if err != nil {
+		return nil, err
+	}
+	if acc.Status != 1 {
 		return nil, ErrUserDisabled
 	}
-	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
+	if bcrypt.CompareHashAndPassword([]byte(acc.PasswordHash), []byte(password)) != nil {
 		return nil, ErrInvalidCredentials
 	}
 
 	token, err := jwtx.Sign(s.secret, jwtx.Claims{
-		UserID:   user.ID,
-		UserName: user.DisplayName,
-		Role:     user.Role,
-		DeptID:   user.DeptID,
+		UserID:   acc.ID,
+		UserName: acc.DisplayName,
+		Role:     acc.Role,
+		DeptID:   acc.DeptID,
 	}, s.expire)
 	if err != nil {
 		return nil, err
 	}
 
-	now := time.Now()
-	_ = s.db.Model(&model.User{}).Where("id = ?", user.ID).Update("last_login_at", now).Error
-
-	info, _ := s.userInfo(user)
+	s.updateLastLogin(acc, time.Now())
+	info, _ := s.userInfo(acc)
 	return &LoginResult{Token: token, ExpiresIn: int64(s.expire.Seconds()), User: info}, nil
 }
 
-// Register 注册 C 端客户账号（role=customer），成功后直接返回登录态。
-//
-// 说明：客服 H5 改为需登录（FR-26），账号用于会话归属与转人工识别。
+// Register 注册 C 端客户账号（写入 sys_customer），成功后直接返回登录态。
 func (s *AuthService) Register(username, password, nickname string) (*LoginResult, error) {
 	username = strings.TrimSpace(username)
 	if length := len([]rune(username)); length < 3 || length > 32 {
@@ -107,12 +205,11 @@ func (s *AuthService) Register(username, password, nickname string) (*LoginResul
 		return nil, errors.New("数据库未就绪")
 	}
 
-	var count int64
-	if err := s.db.Model(&model.User{}).Where("username = ?", username).Count(&count).Error; err != nil {
-		return nil, err
-	}
-	if count > 0 {
+	// 用户名必须三表唯一（员工/管理员不能与客户重名）
+	if acc, err := s.findAccount(username); err == nil && acc != nil {
 		return nil, ErrUsernameTaken
+	} else if err != nil && !errors.Is(err, ErrInvalidCredentials) {
+		return nil, err
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -123,15 +220,13 @@ func (s *AuthService) Register(username, password, nickname string) (*LoginResul
 	if display == "" {
 		display = username
 	}
-	user := &model.User{
+	customer := &model.Customer{
 		Username:     username,
 		PasswordHash: string(hash),
 		DisplayName:  display,
-		Role:         auth.RoleCustomer,
 		Status:       1,
 	}
-	if err := s.db.Create(user).Error; err != nil {
-		// 只有唯一键冲突才算"已占用"，其余数据库错误要原样上抛（避免掩盖约束问题）
+	if err := s.db.Create(customer).Error; err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "duplicate") {
 			return nil, ErrUsernameTaken
 		}
@@ -140,26 +235,23 @@ func (s *AuthService) Register(username, password, nickname string) (*LoginResul
 	return s.Login(username, password)
 }
 
-// Me 返回当前用户信息。
+// Me 返回当前用户信息（支持分表 id）。
 func (s *AuthService) Me(userID uint64) (*UserInfo, error) {
-	var user model.User
-	if err := s.db.Where("id = ?", userID).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrUserNotFound
-		}
+	acc, err := s.findAccountByID(userID)
+	if err != nil {
 		return nil, err
 	}
-	info, _ := s.userInfo(user)
+	info, _ := s.userInfo(acc)
 	return &info, nil
 }
 
-func (s *AuthService) userInfo(user model.User) (UserInfo, error) {
-	info := UserInfo{ID: user.ID, Name: user.DisplayName, Role: user.Role, DeptID: user.DeptID}
-	if user.DeptID == 0 {
+func (s *AuthService) userInfo(acc *account) (UserInfo, error) {
+	info := UserInfo{ID: acc.ID, Name: acc.DisplayName, Role: acc.Role, DeptID: acc.DeptID}
+	if acc.DeptID == 0 || s.db == nil {
 		return info, nil
 	}
 	var dept model.Dept
-	if err := s.db.Where("id = ?", user.DeptID).First(&dept).Error; err == nil {
+	if err := s.db.Where("id = ?", acc.DeptID).First(&dept).Error; err == nil {
 		info.DeptName = dept.Name
 	}
 	return info, nil

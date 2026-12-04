@@ -43,29 +43,36 @@ def sse_chat(payload: dict, headers: dict | None = None) -> tuple[str, dict]:
 def main() -> int:
     failures: list[str] = []
 
-    # 1. 客服端：未登录 401（AC-14），注册/登录后提问且只能拿到 service+public
-    import time as _time
-
+    # 1. 客服端：未登录 401（AC-14），登录后提问且只能拿到 service+public
     anon = httpx.post(f"{API}/chat/stream", json={"app_type": "customer", "question": "怎么申请退款？"}, timeout=10)
     print("[客服] 未登录提问:", anon.status_code)
     if anon.status_code != 401:
         failures.append(f"客服端未登录应 401，实际 {anon.status_code}")
 
-    username = f"cust{int(_time.time()) % 1000000}"
-    reg = httpx.post(
-        f"{API}/auth/register",
-        json={"username": username, "password": "cust123456", "nickname": "回归客户"},
-        timeout=15,
-    )
-    if reg.status_code != 200 or reg.json().get("code") != 0:
-        failures.append(f"客户注册失败: {reg.status_code} {reg.text[:120]}")
-        cust_headers = {}
-    else:
+    # 固定演示账号，避免每次回归堆测试账号；账号不存在时才验证注册流程
+    username = "userdemo"
+    demo = httpx.post(f"{API}/auth/login", json={"username": username, "password": "123456"}, timeout=10)
+    if demo.status_code == 200 and demo.json().get("code") == 0:
         cust_headers = {
-            "Authorization": f"Bearer {reg.json()['data']['token']}",
+            "Authorization": f"Bearer {demo.json()['data']['token']}",
             "X-App-Type": "customer",
         }
-        print("[客服] 注册并登录:", username)
+        print("[客服] 复用演示客户:", username)
+    else:
+        reg = httpx.post(
+            f"{API}/auth/register",
+            json={"username": username, "password": "123456", "nickname": "演示客户"},
+            timeout=15,
+        )
+        if reg.status_code != 200 or reg.json().get("code") != 0:
+            failures.append(f"客户注册失败: {reg.status_code} {reg.text[:120]}")
+            cust_headers = {}
+        else:
+            cust_headers = {
+                "Authorization": f"Bearer {reg.json()['data']['token']}",
+                "X-App-Type": "customer",
+            }
+            print("[客服] 注册并登录:", username)
 
     answer, info = sse_chat({"app_type": "customer", "question": "怎么申请退款？"}, cust_headers)
     print("[客服] answer:", answer[:80])
@@ -77,7 +84,7 @@ def main() -> int:
 
     # 2. 员工登录 + 问答
     # 员工端与坐席端共用管理员账号（系统只保留一个后台账号）
-    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "admin123"}, timeout=10)
+    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "123456"}, timeout=10)
     if login.status_code != 200:
         failures.append(f"员工登录失败: {login.status_code} {login.text[:80]}")
         staff_headers = {}
@@ -97,7 +104,7 @@ def main() -> int:
         failures.append(f"员工端未登录应 401，实际 {anon.status_code}")
 
     # 4. 管理端检索测试：客户身份问内部制度应显示已拦截
-    admin = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "admin123"}, timeout=10)
+    admin = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "123456"}, timeout=10)
     if admin.status_code != 200:
         failures.append("管理员登录失败")
     else:

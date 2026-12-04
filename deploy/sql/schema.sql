@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `username`      VARCHAR(64)  NOT NULL COMMENT '登录名/工号',
   `password_hash` VARCHAR(100) NOT NULL COMMENT 'bcrypt',
   `display_name`  VARCHAR(64)  NOT NULL DEFAULT '',
-  `role`          ENUM('admin','editor','staff','customer') NOT NULL DEFAULT 'staff',
+  `role`          ENUM('admin','editor') NOT NULL DEFAULT 'admin',
   `dept_id`       BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `status`        TINYINT NOT NULL DEFAULT 1 COMMENT '1 启用 0 停用',
   `last_login_at` DATETIME NULL,
@@ -38,8 +38,41 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_username` (`username`),
   KEY `idx_user_dept` (`dept_id`),
-  CONSTRAINT `ck_user_role` CHECK (`role` IN ('admin','editor','staff','customer'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户（管理员/员工/客户）';
+  CONSTRAINT `ck_user_role` CHECK (`role` IN ('admin','editor'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='内部账号（管理员/编辑）；员工与客户见下方分表';
+
+-- 2.1 员工账号（可登录员工手册；客服中心 dept_id=5 可兼坐席）--------
+CREATE TABLE IF NOT EXISTS `sys_staff` (
+  `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username`      VARCHAR(64)  NOT NULL,
+  `password_hash` VARCHAR(100) NOT NULL COMMENT 'bcrypt',
+  `display_name`  VARCHAR(64)  NOT NULL DEFAULT '',
+  `dept_id`       BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `status`        TINYINT NOT NULL DEFAULT 1,
+  `last_login_at` DATETIME NULL,
+  `created_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_staff_username` (`username`),
+  KEY `idx_staff_dept` (`dept_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 AUTO_INCREMENT=200001 COMMENT='员工账号';
+
+-- 2.2 C 端客户账号（智能客服 / 转人工）--------------------------------
+CREATE TABLE IF NOT EXISTS `sys_customer` (
+  `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username`      VARCHAR(64)  NOT NULL,
+  `password_hash` VARCHAR(100) NOT NULL COMMENT 'bcrypt',
+  `display_name`  VARCHAR(64)  NOT NULL DEFAULT '',
+  `status`        TINYINT NOT NULL DEFAULT 1,
+  `last_login_at` DATETIME NULL,
+  `created_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_customer_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 AUTO_INCREMENT=100001 COMMENT='C 端客户账号';
+
+-- id 段约定：sys_user 1~9999 / sys_customer 100000+ / sys_staff 200000+。
+-- 历史演示账号保留原 id（16/17/18），chat_session.user_id 无需迁移。
 
 -- 3. 知识分类 -------------------------------------------------
 CREATE TABLE IF NOT EXISTS `kb_category` (
@@ -244,7 +277,7 @@ INSERT INTO `sys_dept` (`id`,`name`,`parent_id`) VALUES
   (1,'信息技术部',0),(2,'人力资源部',0),(3,'财务部',0),(4,'市场部',0),(5,'客服中心',0)
 ON DUPLICATE KEY UPDATE `name`=VALUES(`name`);
 
--- 密码由 `api-go cmd/seed` 用 bcrypt 写入（初始 admin/admin123、staff01/staff123）
+-- 演示账号统一密码 123456：由 scripts/seed_accounts.py 用 bcrypt 写入三张账号表
 
 -- 客服知识分类（service）：对外公开的常见问题
 INSERT INTO `kb_category` (`kb_type`,`name`,`sort`) VALUES

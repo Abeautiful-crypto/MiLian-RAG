@@ -28,6 +28,13 @@ export function resolveStaffGuard(input: StaffGuardInput): true | RouteLocationR
   return resolveAuthGuard({ ...input, loginRoute: 'staff-login' })
 }
 
+/** 三套登录页各自独立：客服中心 / 员工手册 / 客户问答。 */
+export function resolveLoginRoute(routeName: string): string {
+  if (routeName === 'service-center') return 'service-login'
+  if (routeName === 'staff-home' || routeName === 'staff-chat') return 'staff-login'
+  return 'customer-login'
+}
+
 /** 8 个制度分类 + 工作资料类型（FR-19）。 */
 export interface HandbookCategory {
   id: number

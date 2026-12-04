@@ -46,7 +46,7 @@ docker compose -f deploy/docker-compose.yml ps      # 等待全部 healthy
 
 ```bash
 cd api-go && go run ./cmd/seed
-# admin/admin123（管理员）、editor/editor123（编辑）、staff01/staff123（人力资源部）
+# 演示账号统一密码 123456：admin（管理端）、staffkefu（客服中心/坐席）、stafftech（信息技术部）、userdemo（C 端客户）
 ```
 
 ## 3. 本地开发模式（不用容器跑业务）

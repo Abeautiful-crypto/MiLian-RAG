@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""初始化演示账号（幂等）：员工两个（不同部门）+ 确认客服/管理员。
+"""初始化/重置演示账号（幂等）：账号分表版，统一密码 123456。
+
+表结构：
+  sys_user     admin（内部管理员）
+  sys_staff    staffkefu（客服中心，可进客服中心工作台）、stafftech（信息技术部）
+  sys_customer userdemo（C 端客户）
 
 用法：python scripts/seed_accounts.py
-说明：bcrypt 单向哈希，库里只存密文；本脚本打印的是明文密码，仅用于演示环境。
+说明：bcrypt 单向哈希，库里只存密文；这里打印的明文仅用于演示环境。
 """
 
 from __future__ import annotations
@@ -11,49 +16,44 @@ import subprocess
 
 import bcrypt
 
+DB = ["docker", "exec", "milian-mysql", "mysql", "--default-character-set=utf8mb4",
+      "-uroot", "-pmilian_root", "-N", "-B", "-e"]
+PASSWORD = "123456"
+
 
 def mysql(sql: str) -> str:
-    result = subprocess.run(
-        ["docker", "exec", "milian-mysql", "mysql", "--default-character-set=utf8mb4",
-         "-uroot", "-pmilian_root", "-N", "-B", "-e", sql],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    result = subprocess.run(DB + [sql], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
     return result.stdout.strip()
 
 
-def upsert_user(username: str, password: str, display_name: str, role: str, dept_id: int) -> None:
-    password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=10)).decode()
-    sql = (
-        "USE milian_rag; INSERT INTO sys_user (username, password_hash, display_name, role, dept_id, status) "
-        f"VALUES ('{username}', '{password_hash}', '{display_name}', '{role}', {dept_id}, 1) "
-        f"ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash), display_name=VALUES(display_name), "
-        f"role=VALUES(role), dept_id=VALUES(dept_id), status=1;"
+def upsert(table: str, username: str, display_name: str, dept_id: int | None = None) -> None:
+    password_hash = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=10)).decode()
+    columns = "username, password_hash, display_name"
+    values = f"'{username}', '{password_hash}', '{display_name}'"
+    if dept_id is not None:
+        columns += ", dept_id"
+        values += f", {dept_id}"
+    mysql(
+        f"USE milian_rag; INSERT INTO {table} ({columns}, status) VALUES ({values}, 1) "
+        f"ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash), "
+        f"display_name=VALUES(display_name), status=1;"
     )
-    mysql(sql)
 
 
 def main() -> None:
-    print("== 部门表 ==")
-    print(mysql("USE milian_rag; SHOW TABLES LIKE '%dept%';") or "（无部门表，dept_id 仅作标识）")
+    upsert("sys_user", "admin", "系统管理员", 1)
+    upsert("sys_staff", "staffkefu", "客服中心-王小红", 5)
+    upsert("sys_staff", "stafftech", "信息技术部-李工", 1)
+    upsert("sys_customer", "userdemo", "演示客户")
 
-    accounts = [
-        # (用户名, 明文密码, 显示名, 角色, 部门)  部门见 sys_dept：1=信息技术部 5=客服中心
-        ("staffkefu", "staff123456", "客服中心-王小红", "staff", 5),
-        ("stafftech", "staff123456", "信息技术部-李工", "staff", 1),
-        ("userdemo", "demo123456", "演示客户", "customer", 0),
-    ]
-    for username, password, display_name, role, dept_id in accounts:
-        upsert_user(username, password, display_name, role, dept_id)
-
-    print("== 当前账号 ==")
-    print(mysql(
-        "USE milian_rag; SELECT username, display_name, role, dept_id, status FROM sys_user "
-        "WHERE username IN ('admin','staffkefu','stafftech','userdemo') ORDER BY role, username;"
-    ))
-    print("== 明文密码（仅演示环境） ==")
-    for username, password, *_ in accounts:
-        print(f"{username}: {password}")
-    print("admin: admin123")
+    print("== 当前账号（分表） ==")
+    for table in ("sys_user", "sys_staff", "sys_customer"):
+        columns = "id, username, display_name" if table == "sys_customer" else "id, username, display_name, dept_id"
+        print(f"[{table}]")
+        print(mysql(f"USE milian_rag; SELECT {columns} FROM {table} ORDER BY id;") or "(空)")
+    print(f"== 统一密码：{PASSWORD}（四个账号相同） ==")
+    print("admin / staffkefu / stafftech / userdemo")
 
 
 if __name__ == "__main__":

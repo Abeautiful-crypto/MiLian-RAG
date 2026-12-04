@@ -35,7 +35,7 @@ web-admin (Vue3 + Element Plus)
 ```bash
 cp deploy/.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml up -d --build
-cd api-go && go run ./cmd/seed          # admin/admin123, editor/editor123, staff01/staff123
+cd api-go && go run ./cmd/seed          # admin/123456；员工/客户见 scripts/seed_accounts.py
 python scripts/smoke_e2e.py             # 端到端冒烟
 ```
 

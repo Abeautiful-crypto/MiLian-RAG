@@ -82,10 +82,10 @@ func NewRouter(d *Deps) *gin.Engine {
 	adminGroup.GET("/audit-logs", ListAuditLogs(d))
 	adminGroup.GET("/stats", AdminStats(d))
 
-	// 坐席工作台（FR-25）：先由管理员兼任坐席，后续可拆 seat 角色
+	// 坐席工作台（FR-25）：管理员 + 客服中心部门员工（sys_staff.dept_id=5）
 	agentGroup := api.Group("/agent",
 		middleware.Auth(d.Config.JWT.Secret),
-		middleware.RequireRole(auth.RoleAdmin),
+		middleware.RequireAgent(),
 	)
 	agentGroup.GET("/queue", AgentQueue(d))
 	agentGroup.POST("/assigns/:id/accept", AgentAccept(d))

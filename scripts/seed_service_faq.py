@@ -62,7 +62,7 @@ FAQS = [
 
 
 def main() -> int:
-    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "admin123"}, timeout=10)
+    login = httpx.post(f"{API}/auth/login", json={"username": "admin", "password": "123456"}, timeout=10)
     if login.status_code != 200:
         print("管理员登录失败，先跑 go run ./cmd/seed")
         return 1

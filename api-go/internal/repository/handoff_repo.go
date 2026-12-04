@@ -80,11 +80,12 @@ func (r *HandoffRepo) ListQueue(ctx context.Context, limit int) ([]service.Queue
 	var rows []service.QueueRow
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT a.id AS assign_id, a.session_id, s.session_key, s.user_id,
-		       COALESCE(NULLIF(u.display_name, ''), '客户') AS customer_name,
+		       COALESCE(NULLIF(c.display_name, ''), NULLIF(st.display_name, ''), '客户') AS customer_name,
 		       s.app_type, s.title, a.reason, a.priority, a.queued_at
 		FROM chat_assign a
 		JOIN chat_session s ON s.id = a.session_id
-		LEFT JOIN sys_user u ON u.id = s.user_id
+		LEFT JOIN sys_customer c ON c.id = s.user_id
+		LEFT JOIN sys_staff st ON st.id = s.user_id
 		WHERE a.status = ? AND s.status = ?
 		ORDER BY a.priority DESC, a.queued_at ASC
 		LIMIT ?`, model.AssignWaiting, model.SessionWaiting, limit).Scan(&rows).Error
@@ -103,14 +104,14 @@ func (r *HandoffRepo) GetCustomer(ctx context.Context, userID uint64) (string, s
 	if userID == 0 {
 		return "", "", nil
 	}
-	var user model.User
-	if err := r.db.WithContext(ctx).Select("display_name", "username").Where("id = ?", userID).First(&user).Error; err != nil {
+	var customer model.Customer
+	if err := r.db.WithContext(ctx).Select("display_name", "username").Where("id = ?", userID).First(&customer).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return "", "", nil
 		}
 		return "", "", err
 	}
-	return user.DisplayName, user.Username, nil
+	return customer.DisplayName, customer.Username, nil
 }
 
 // CountWaitingBefore 统计排在前面的人数（优先级更高，或同级但更早排队）。

@@ -5,7 +5,10 @@
         <div class="h5-header__title">员工手册</div>
         <div class="h5-header__sub">{{ store.displayName }} · {{ store.deptName }}</div>
       </div>
-      <button class="link-btn" @click="onLogout">登出</button>
+      <div class="header-actions">
+        <button v-if="canUseAgentConsole" class="link-btn" @click="$router.push('/service')">客服中心</button>
+        <button class="link-btn" @click="onLogout">登出</button>
+      </div>
     </header>
 
     <div class="h5-body">
@@ -39,15 +42,20 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { HANDBOOK_CATEGORIES, WORK_CATEGORIES, type HandbookCategory } from '@/router/guard'
 import { useStaffAuthStore } from '@/stores/staffAuth'
 import http, { type ApiBody } from '@/utils/http'
+import { canUseAgentConsole as canUseConsole } from '@/utils/service'
 
 const store = useStaffAuthStore()
 const router = useRouter()
+const canUseAgentConsole = computed(() => {
+  const user = store.user
+  return Boolean(user && canUseConsole(user.role, user.dept_id))
+})
 
 const ICONS: Record<string, string> = {
   入职与试用: '👋',
@@ -102,11 +110,16 @@ async function onLogout() {
 </script>
 
 <style scoped>
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
 .link-btn {
   background: transparent;
   border: none;
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
+  padding: 0;
 }
 .ask-btn {
   margin-top: 12px;

@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 import router from '@/router'
+import { resolveLoginRoute } from '@/router/guard'
 import { getToken, clearToken } from '@/stores/staffAuth'
 
 export interface ApiBody<T> {
@@ -30,7 +31,7 @@ http.interceptors.response.use(
       clearToken()
       const current = router.currentRoute.value
       if (current.meta.requiresAuth) {
-        void router.replace({ name: 'staff-login', query: { redirect: current.fullPath } })
+        void router.replace({ name: resolveLoginRoute(String(current.name)), query: { redirect: current.fullPath } })
       }
     }
     return Promise.reject(error)

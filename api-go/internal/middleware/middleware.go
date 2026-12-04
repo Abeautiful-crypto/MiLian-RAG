@@ -131,6 +131,26 @@ func RequireRole(roles ...string) gin.HandlerFunc {
 	}
 }
 
+// agentDeptID 是 sys_dept 中「客服中心」的 id（见 deploy/sql/schema.sql）。
+const agentDeptID = 5
+
+// RequireAgent 校验坐席权限：管理员，或客服中心部门的员工。
+// 普通员工（如信息技术部）仍可登录员工手册，但不能操作人工排队。
+func RequireAgent() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id := auth.FromContext(c.Request.Context())
+		if id == nil || !id.LoggedIn {
+			response.Fail(c, errcode.CodeUnauthorized, "")
+			return
+		}
+		if !id.IsAdmin() && !(id.Role == auth.RoleStaff && id.DeptID == agentDeptID) {
+			response.Fail(c, errcode.CodeForbidden, "仅客服中心坐席可操作")
+			return
+		}
+		c.Next()
+	}
+}
+
 // RequireLogin 要求已登录（员工手册端）。
 func RequireLogin() gin.HandlerFunc {
 	return func(c *gin.Context) {
