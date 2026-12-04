@@ -1,7 +1,7 @@
 # 米连 RAG · 接口契约（P0 冻结）
 
 > 版本：v1.0（F0.1 交付物）
-> 依据：`docs/米连科技RAG企业知识库_需求分析文档.docx`（FR-01 ~ FR-21）、`docs/米连科技RAG企业知识库_项目开发计划.docx`（16 个对外接口）、`.agent/backend/constraints.md`。
+> 依据：`docs/米连科技RAG企业知识库_需求分析文档.docx`（FR-01 ~ FR-21）、`docs/米连科技RAG企业知识库_项目开发计划_v2.docx`（16 个对外接口）、`.agent/backend/constraints.md`。
 > 变更流程：任何字段/路径/权限调整必须先改本文件并走 `dev-plan.md §7`，代码不得先行。
 
 ---
